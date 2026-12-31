@@ -31,7 +31,7 @@ export function FrameCard({
         <div className="fcard-canvas-box">
           <FramePreviewCanvas
             frame={frame}
-            scale={0.18}
+            scale={0.34}
             showDate={false}
             ariaLabel={`Pratinjau frame ${frame.name} genre ${GENRE_LABELS[frame.genre]}`}
           />
@@ -44,11 +44,7 @@ export function FrameCard({
           {isSelected && <span className="fcard-active-label">Aktif</span>}
         </div>
 
-        <div className="fcard-tags">
-          <span className="fcard-chip">{GENRE_LABELS[frame.genre]}</span>
-          <span className="fcard-chip">{layoutSpec.shotCount} Slot</span>
-          {frame.isFeatured && <span className="fcard-chip fcard-chip-accent">Populer</span>}
-        </div>
+        <span className="fcard-meta">{GENRE_LABELS[frame.genre]}</span>
       </div>
     </button>
   );

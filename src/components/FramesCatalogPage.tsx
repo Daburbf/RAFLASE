@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { GENRE_LABELS, GENRE_ORDER, LAYOUT_ORDER, LAYOUT_SPECS } from '../data/frames';
 import type { FrameGenre, FrameLayout, FrameTemplate } from '../types/booth';
 import { CustomSelect } from './CustomSelect';
@@ -38,6 +38,17 @@ export function FramesCatalogPage({
   const [customFileName, setCustomFileName] = useState<string | null>(null);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [customError, setCustomError] = useState<string | null>(null);
+  const catalogLayoutRef = useRef<HTMLDivElement>(null);
+
+  const resetScrollToCatalogTop = () => {
+    const layoutEl = catalogLayoutRef.current;
+    if (!layoutEl) return;
+    const rect = layoutEl.getBoundingClientRect();
+    if (rect.top < 86) {
+      const targetTop = Math.max(0, window.scrollY + rect.top - 86);
+      window.scrollTo({ top: targetTop, behavior: 'instant' });
+    }
+  };
 
   useEffect(() => {
     setActiveGenre(initialGenre);
@@ -55,12 +66,13 @@ export function FramesCatalogPage({
   }, [modalOpen]);
 
   const handleSelectGenre = (genre: 'all' | FrameGenre) => {
+    resetScrollToCatalogTop();
     setActiveGenre(genre);
     onGenreChange(genre);
   };
 
   const filteredFrames = useMemo(() => {
-    const normalizedQuery = searchQuery.trim().toLowerCase();
+    const normalizedQuery = searchQuery.trim().toLowerCase().replace(/\bw2e\b/g, 'wave to earth');
 
     const matches = frames.filter((frame) => {
       const matchesGenre = activeGenre === 'all' || frame.genre === activeGenre;
@@ -68,6 +80,7 @@ export function FramesCatalogPage({
       const matchesSearch =
         normalizedQuery.length === 0 ||
         frame.name.toLowerCase().includes(normalizedQuery) ||
+        frame.headerTitle?.toLowerCase().includes(normalizedQuery) ||
         frame.description.toLowerCase().includes(normalizedQuery) ||
         GENRE_LABELS[frame.genre].toLowerCase().includes(normalizedQuery);
       return matchesGenre && matchesLayout && matchesSearch;
@@ -119,7 +132,7 @@ export function FramesCatalogPage({
   const handleSaveCustomFrame = (event: React.FormEvent) => {
     event.preventDefault();
     if (!customFileUrl) {
-      setCustomError('Unggah file PNG frame terlebih dahulu.');
+      setCustomError('Unggah file frame terlebih dahulu.');
       return;
     }
 
@@ -129,7 +142,7 @@ export function FramesCatalogPage({
       name,
       genre: customGenre,
       layout: customLayout,
-      description: 'Frame PNG kustom yang dimuat langsung dari perangkat Anda.',
+      description: 'Frame kustom yang dimuat langsung dari perangkat Anda.',
       backgroundColor: '#D9D9D8',
       accentColor: '#2A4D88',
       textColor: '#2A4D88',
@@ -163,14 +176,12 @@ export function FramesCatalogPage({
               <h1 id="catalog-heading" className="catalog-title">
                 Katalog Frame
               </h1>
-              <p className="section-desc">
-                Pilih frame sesuai genre, atau unggah frame PNG transparan Anda sendiri.
-              </p>
+
             </div>
           </div>
         </div>
 
-        <div className="catalog-layout">
+        <div className="catalog-layout" ref={catalogLayoutRef}>
           {/* Sidebar / Genre navigation */}
           <aside className="catalog-sidebar" aria-label="Daftar genre frame">
             <span className="control-label catalog-sidebar-title">Genre Frame</span>
@@ -212,7 +223,7 @@ export function FramesCatalogPage({
                   id="frame-search-input"
                   type="text"
                   className="text-input catalog-search-input"
-                  placeholder="Cari nama frame, misal: Manga, Vinyl, 35mm..."
+                  placeholder="Cari frame"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                 />
@@ -223,7 +234,7 @@ export function FramesCatalogPage({
                     aria-label="Hapus pencarian"
                     onClick={() => setSearchQuery('')}
                   >
-                    ×
+                    &times;
                   </button>
                 )}
               </div>
@@ -232,7 +243,7 @@ export function FramesCatalogPage({
                 <CustomSelect
                   id="catalog-sort-select"
                   ariaLabel="Urutkan frame"
-                  prefix="Urutan:"
+
                   value={sortBy}
                   options={[
                     { value: 'featured', label: 'Paling Populer' },
@@ -256,7 +267,10 @@ export function FramesCatalogPage({
                     label: LAYOUT_SPECS[layoutId].shortLabel,
                   })),
                 ]}
-                onChange={(val) => setActiveLayout(val as 'all' | FrameLayout)}
+                onChange={(val) => {
+                  resetScrollToCatalogTop();
+                  setActiveLayout(val as 'all' | FrameLayout);
+                }}
               />
 
               <button
@@ -311,17 +325,9 @@ export function FramesCatalogPage({
                   Pakai Frame Sendiri
                 </h2>
                 <p className="modal-subtitle">
-                  Unggah PNG transparan agar foto terlihat di balik jendela frame.
+                  Unggah desain transparan agar foto terlihat di balik jendela frame.
                 </p>
               </div>
-              <button
-                type="button"
-                className="modal-close-btn"
-                aria-label="Tutup jendela"
-                onClick={() => setModalOpen(false)}
-              >
-                ×
-              </button>
             </div>
 
             <div className="studio-field">
@@ -370,7 +376,7 @@ export function FramesCatalogPage({
                         />
                       </svg>
                     </span>
-                    <strong>Klik atau tarik file PNG ke sini</strong>
+                    <strong>Klik atau tarik file frame ke sini</strong>
                     <span>Mendukung PNG transparan, SVG, atau WebP</span>
                   </div>
                 )}
@@ -423,10 +429,10 @@ export function FramesCatalogPage({
                   id="custom-frame-layout"
                   ariaLabel="Pilih ukuran layout"
                   value={customLayout}
-                  options={LAYOUT_ORDER.map((layoutId) => ({
+                  options={LAYOUT_ORDER.filter(id => id !== 'meme-4').map((layoutId) => ({
                     value: layoutId,
                     label: LAYOUT_SPECS[layoutId].label,
-                    meta: `${LAYOUT_SPECS[layoutId].width} × ${LAYOUT_SPECS[layoutId].height} px`,
+                    meta: `${LAYOUT_SPECS[layoutId].width} Ã— ${LAYOUT_SPECS[layoutId].height} px`,
                   }))}
                   onChange={(val) => setCustomLayout(val as FrameLayout)}
                 />

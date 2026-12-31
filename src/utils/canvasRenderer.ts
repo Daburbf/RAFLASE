@@ -1,4 +1,7 @@
-import { LAYOUT_SPECS, PHOTO_FILTERS } from '../data/frames';
+import { characterCutout } from './characterCutouts';
+import { drawWaveArtwork } from './waveArtwork';
+import { spiderPanel, memeLettering, thronePanel, drawEdgeIllustrations, drawCherries, drawMargins, windowPath, galleryLabel, doomPanel } from './printDetails';
+import { frameLayout, PHOTO_FILTERS } from '../data/frames';
 import type {
   FramePlayerWidget,
   FrameQuoteBadge,
@@ -20,6 +23,8 @@ export interface RenderStripOptions {
   scale?: number;
 }
 
+
+let typeReady: Promise<unknown> | undefined;
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
 
 function loadImage(src: string): Promise<HTMLImageElement> {
@@ -424,7 +429,7 @@ export async function renderPhotoStripToCanvas(
     showDate = true,
     scale = 1,
   } = options;
-  const spec = LAYOUT_SPECS[frame.layout];
+  const spec = frameLayout(frame);
   const width = Math.round(spec.width * scale);
   const height = Math.round(spec.height * scale);
 
@@ -434,7 +439,44 @@ export async function renderPhotoStripToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  drawRichFrameBackground(ctx, frame, width, height);
+  typeReady ??= Promise.allSettled([
+    document.fonts.load('700 48px Caveat'),
+    document.fonts.load('italic 600 48px "Bodoni Moda"'),
+    document.fonts.load('800 48px "Barlow Condensed"'),
+  ]);
+  await typeReady;
+  ctx.imageSmoothingQuality = 'high';
+  const cherry = frame.id === 'w2e-cherry';
+  const single = cherry || frame.id === 'w2e-love';
+  const waveArt = single ? await Promise.all([
+    loadImage(cherry ? '/wave/highway.jpg' : '/wave/diner.jpg'),
+    loadImage(cherry ? '/wave/bad-pieces.jpg' : '/real-art/album-w2e-flaws.jpg'),
+  ]).catch(() => null) : null;
+  const spider = frame.id.startsWith('movie-bnd-');
+  const plain = single || spider || !!frame.memes;
+  if (frame.memes || spider) {
+    ctx.fillStyle=frame.backgroundColor;
+    ctx.fillRect(0,0,width,height);
+    if(frame.memes){
+      ctx.fillStyle='#100f11';
+      ctx.fillRect(width/2,0,width/2,height);
+    }
+  }
+  else if (waveArt) drawWaveArtwork(ctx,frame,spec,scale,waveArt,'background');
+  else drawRichFrameBackground(ctx, frame, width, height);
+  const painting = frame.paintingUrl ? await loadImage(frame.paintingUrl).catch(() => null) : null;
+  if (painting) drawCoverImage(ctx, painting, -width*.035, -height*.035, width*1.07, height*1.07);
+  if (painting && frame.id.startsWith('vg-') && frame.layout==='grid-2x2') {
+    // Frame a wide detail above the portraits so the horizon stays intact.
+    const band=height*.259;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,0,width,band); ctx.clip();
+    drawCoverImage(ctx,painting,0,0,width,band);
+    ctx.restore();
+    ctx.fillStyle='#ffecb8';
+    ctx.fillRect(0,band,width,5*scale);
+  }
+  if (!frame.overlayUrl && !plain) drawMargins(ctx, frame, spec, scale);
   drawSurfaceTexture(
     ctx,
     frame.texture,
@@ -448,6 +490,8 @@ export async function renderPhotoStripToCanvas(
   const filterObj = PHOTO_FILTERS.find((f) => f.id === filterId);
   const cssFilter = filterObj?.cssFilter ?? 'none';
 
+  const doom = frame.pattern === 'movie-doomsday';
+
   // Draw each slot
   for (let i = 0; i < spec.slots.length; i += 1) {
     const slot = spec.slots[i];
@@ -458,7 +502,20 @@ export async function renderPhotoStripToCanvas(
     const radius = (slot.radius ?? 8) * scale;
 
     ctx.save();
-    drawRoundedRectPath(ctx, x, y, w, h, radius);
+    if (plain) drawRoundedRectPath(ctx, x, y, w, h, 3 * scale);
+    else if (frame.overlayUrl) drawRoundedRectPath(ctx, x, y, w, h, radius);
+    else windowPath(ctx,frame,i,x,y,w,h,scale);
+    if (!frame.overlayUrl && !plain) {
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = frame.paintingUrl ? '#fbe8b3' : frame.accentColor;
+      ctx.lineWidth = scale * (frame.paintingUrl ? 18 : 12);
+      ctx.globalAlpha = frame.paintingUrl || doom ? 1 : .66;
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = doom ? '#d1ffe9' : frame.backgroundColor;
+      ctx.lineWidth = scale * 6;
+      ctx.stroke();
+    }
     ctx.clip();
 
     const photoSrc = photos[i];
@@ -473,33 +530,40 @@ export async function renderPhotoStripToCanvas(
         ctx.fillRect(x, y, w, h);
       }
     } else {
-      // Clean empty slot placeholder with subtle recessed depth
-      const slotGrad = ctx.createLinearGradient(x, y, x, y + h);
-      slotGrad.addColorStop(0, 'rgba(18, 28, 46, 0.16)');
-      slotGrad.addColorStop(1, 'rgba(18, 28, 46, 0.08)');
-      ctx.fillStyle = slotGrad;
+      ctx.fillStyle = doom ? '#dce1db' : '#f1efeb';
       ctx.fillRect(x, y, w, h);
-
-      ctx.fillStyle = frame.textColor;
-      ctx.globalAlpha = 0.42;
-      ctx.font = `500 ${Math.round(24 * scale)}px "Instrument Sans", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(`Foto ${i + 1}`, x + w / 2, y + h / 2);
     }
 
     ctx.restore();
 
-    // Subtle crisp frame outline around each photo slot
-    ctx.save();
-    drawRoundedRectPath(ctx, x, y, w, h, radius);
-    ctx.strokeStyle = frame.accentColor;
-    ctx.globalAlpha = 0.34;
-    ctx.lineWidth = Math.max(1.2, 2.5 * scale);
-    ctx.stroke();
-    ctx.restore();
   }
 
+  const userCaption = caption && caption.trim() ? caption.trim() : '';
+  const date = showDate ? new Date().toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' }) : '';
+  const note=[userCaption,date].filter(Boolean).join('   /   ');
+  if (frame.memes) {
+    const images=await Promise.all(frame.memes.map(src=>loadImage(src)));
+    images.forEach((image,i)=>{
+      const slot=spec.slots[i];
+      const w=slot.w*width, h=slot.h*height;
+      const x=width*(1-slot.x-slot.w), y=slot.y*height;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x,y,w,h); ctx.clip();
+      drawCoverImage(ctx,image,x,y,w,h);
+      ctx.restore();
+    });
+    memeLettering(ctx,frame,scale,note);
+    return;
+  }
+  if (spider) {
+    const sunset=frame.id==='movie-bnd-sunset';
+    const [suit,scene]=await Promise.all([
+      loadImage('/characters/bnd-suit.jpg'),
+      loadImage('/characters/bnd-'+(sunset ? 'sunset' : 'skyline')+'.jpg'),
+    ]);
+    spiderPanel(ctx,scale,suit,scene,sunset,note);
+    return;
+  }
   // Draw optional custom transparent PNG/SVG overlay on top of photos
   if (frame.overlayUrl) {
     try {
@@ -509,22 +573,28 @@ export async function renderPhotoStripToCanvas(
       // Ignore overlay failure cleanly so photos remain visible
     }
   } else {
-    drawRichFrameForeground(ctx, frame, width, height);
+    drawCherries(ctx,frame,spec,scale);
+    if (!frame.playerWidget && frame.genre !== 'disney') drawRichFrameForeground(ctx, frame, width, height);
   }
 
   // Optional stylized editorial top header lockup
-  if (frame.headerTitle && !frame.overlayUrl) {
+  if (frame.headerTitle && !frame.overlayUrl && !frame.paintingUrl) {
     const firstSlotTop = spec.slots[0]?.y ?? 0.05;
-    const headerY = Math.max(height * 0.024, (firstSlotTop * height) * 0.52);
+    const stripe = frame.pattern === 'movie-clapper' ? 38 * width / 900 : 0;
+    const headerY = (firstSlotTop * height + stripe) / 2;
     ctx.save();
     ctx.fillStyle = frame.textColor;
-    ctx.font = `800 ${Math.round(24 * scale)}px "Bricolage Grotesque", sans-serif`;
+    const casual = ['cute','music-band','animals','disney','playful'].includes(frame.genre);
+    const font = casual ? 'Caveat' : 'Barlow Condensed';
+    ctx.font = `${casual ? 700 : 800} ${Math.round((stripe ? 42 : 57) * scale)}px "${font}", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.globalAlpha = 0.92;
-    ctx.fillText(frame.headerTitle.toUpperCase(), width / 2, headerY);
+    ctx.fillText(casual ? frame.headerTitle : frame.headerTitle.toUpperCase(), width / 2, headerY, width * .55);
     ctx.restore();
   }
+
+  if (!frame.overlayUrl) drawEdgeIllustrations(ctx,frame,spec,scale);
 
   // Draw real illustrated transparent PNG/SVG stickers layered over the frame & slot edges
   if (frame.stickers && frame.stickers.length > 0 && !frame.overlayUrl && stickerScale > 0) {
@@ -542,19 +612,23 @@ export async function renderPhotoStripToCanvas(
     for (const item of loadedStickers) {
       if (!item) continue;
       const { st, img } = item;
-      const aspect = img.naturalHeight > 0 && img.naturalWidth > 0
-        ? img.naturalHeight / img.naturalWidth
-        : 1;
-      const drawW = st.w * width * stickerScale;
+      const cutout = characterCutout(st,img);
+      const source = cutout ?? img;
+      const aspect = source.height / source.width;
+      const grid = spec.width > 900;
+      const maxHeight = cutout ? (grid ? .32 : .52) : (grid ? .18 : .27);
+      const target = cutout ? (grid ? .222 : .32) : st.w;
+      const drawW = Math.min(target, maxHeight / aspect) * width * stickerScale;
       const drawH = drawW * aspect;
-      const cx = st.x * width;
-      const cy = st.y * height;
+      const angle = (st.rotate ?? 0) * Math.PI / (cutout ? 325 : 180);
+      const insetX = (drawW*Math.cos(angle) + drawH*Math.abs(Math.sin(angle))) / 2 + 5*scale;
+      const insetY = (drawH*Math.cos(angle) + drawW*Math.abs(Math.sin(angle))) / 2 + 5*scale;
+      const cx = cutout ? (st.x < .5 ? insetX*.91 : width-insetX*.91) : Math.max(insetX, Math.min(width-insetX, st.x * width));
+      const cy = Math.min(height-insetY,Math.max(insetY, st.y * height));
 
       ctx.save();
       ctx.translate(cx, cy);
-      if (st.rotate) {
-        ctx.rotate((st.rotate * Math.PI) / 180);
-      }
+      ctx.rotate(angle);
       if (st.opacity !== undefined) {
         ctx.globalAlpha = st.opacity;
       }
@@ -563,27 +637,12 @@ export async function renderPhotoStripToCanvas(
         ctx.shadowBlur = Math.max(4, 14 * scale);
         ctx.shadowOffsetY = Math.max(2, 5 * scale);
       }
-      if (st.badge) {
-        const bRadius = Math.min(drawW, drawH) * 0.14;
-        const border = Math.max(2, 5 * scale);
-        ctx.fillStyle = '#FFFFFF';
-        drawRoundedRectPath(
-          ctx,
-          -drawW / 2 - border,
-          -drawH / 2 - border,
-          drawW + border * 2,
-          drawH + border * 2,
-          bRadius + border * 0.5
-        );
-        ctx.fill();
-        ctx.shadowColor = 'transparent';
-        drawRoundedRectPath(ctx, -drawW / 2, -drawH / 2, drawW, drawH, bRadius);
-        ctx.clip();
+      if (cutout) {
+        ctx.shadowColor = 'rgba(8, 11, 24, .44)';
+        ctx.shadowBlur = 17*scale;
+        ctx.shadowOffsetY = 10*scale;
       }
-      if (st.invert) {
-        ctx.filter = 'invert(1) brightness(1.15)';
-      }
-      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.drawImage(source, -drawW / 2, -drawH / 2, drawW, drawH);
       ctx.filter = 'none';
       ctx.restore();
     }
@@ -608,34 +667,55 @@ export async function renderPhotoStripToCanvas(
   }
 
   // Footer branding / user caption + date stamp (skip default footer label when music player widget occupies bottom band)
-  const userCaption = caption && caption.trim() ? caption.trim() : '';
+  if (waveArt) {
+    drawWaveArtwork(ctx,frame,spec,scale,waveArt,'foreground',[userCaption,date].filter(Boolean).join('   /   '));
+    return;
+  }
+  if (frame.paintingUrl) {
+    galleryLabel(ctx, frame, spec, scale, userCaption, date, painting);
+    return;
+  }
+  if (frame.id === 'movie-doomsday-throne') {
+    const [scene,logo] = await Promise.all([
+      loadImage('/characters/doom-throne.jpg'),loadImage('/characters/avengers-doomsday.png'),
+    ]);
+    thronePanel(ctx,scale,scene,logo,[userCaption,date].filter(Boolean).join('   /   '));
+    return;
+  }
+  if (doom) {
+    const art = await Promise.all([loadImage(frame.layout==='strip-4' ? '/characters/doom-arrival.jpg' : '/characters/doom-mask.jpg'),loadImage('/characters/avengers-doomsday.png')]).catch(()=>null);
+    if (art) {
+      doomPanel(ctx, spec, scale, art[0], art[1], [userCaption,date].filter(Boolean).join('   /   '));
+      return;
+    }
+  }
   const footerText = userCaption || (!frame.overlayUrl && !hasPlayerWidget ? frame.footerLabel : '');
-  const bottomY = height - Math.round(height * 0.042);
+  const slotEnd = Math.max(...spec.slots.map(s => s.y + s.h));
+  const bottomY = frame.overlayUrl
+    ? height - (1 - slotEnd) * height * 0.235
+    : hasPlayerWidget ? height * slotEnd + 30 * scale : height * (1 + slotEnd) / 2;
 
   if (footerText) {
     ctx.save();
     ctx.fillStyle = frame.textColor;
-    ctx.font = `700 ${Math.round(30 * scale)}px "Bricolage Grotesque", sans-serif`;
+    const handwritten = userCaption || ['cute','animals','vintage','disney','playful'].includes(frame.genre);
+    ctx.font = handwritten
+      ? `700 ${Math.round((userCaption ? 44 : 64)*scale)}px Caveat, cursive`
+      : `800 ${Math.round(57*scale)}px "Barlow Condensed", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(footerText, width / 2, bottomY - (showDate && !hasPlayerWidget ? 14 * scale : 0));
+    ctx.fillText(footerText, width / 2, bottomY - (showDate && !hasPlayerWidget ? 14 * scale : 0), width * 0.62);
     ctx.restore();
   }
 
   if (showDate && !hasPlayerWidget) {
-    const today = new Date();
-    const formattedDate = today.toLocaleDateString('id-ID', {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-    });
     ctx.save();
     ctx.fillStyle = frame.textColor;
     ctx.globalAlpha = 0.72;
     ctx.font = `500 ${Math.round(19 * scale)}px "Instrument Sans", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(formattedDate, width / 2, bottomY + (footerText ? 22 * scale : 0));
+    ctx.fillText(date, width / 2, bottomY + (footerText ? 30 * scale : 0));
     ctx.restore();
   }
 }

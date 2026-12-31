@@ -1,8 +1,12 @@
+import { MEME_FRAMES } from './memes';
+import { VAN_GOGH_FRAMES } from './vanGogh';
 import type { FrameGenre, FrameLayout, FrameTemplate, LayoutSpec, PhotoFilter } from '../types/booth';
+import { createEditions } from './editions';
 import { applyFrameDecorations } from './frameDecorations';
 
 export const GENRE_LABELS: Record<'all' | FrameGenre, string> = {
   all: 'Semua',
+  meme: 'Meme',
   'music-band': 'Music / Band',
   anime: 'Anime',
   disney: 'Disney',
@@ -19,6 +23,7 @@ export const GENRE_LABELS: Record<'all' | FrameGenre, string> = {
 
 export const GENRE_ORDER: Array<'all' | FrameGenre> = [
   'all',
+  'meme',
   'music-band',
   'anime',
   'disney',
@@ -37,12 +42,18 @@ export const LAYOUT_ORDER: FrameLayout[] = [
   'strip-2',
   'strip-3',
   'strip-4',
+  'meme-4',
   'grid-2x2',
   'grid-5',
   'grid-6',
 ];
 
 export const LAYOUT_SPECS: Record<FrameLayout, LayoutSpec> = {
+  'meme-4': {
+    id:'meme-4', label:'4 Foto + 4 Meme', shortLabel:'Duo Meme',
+    width:1200, height:1860, shotCount:4,
+    slots:[104,526,948,1370].map(y=>({x:36/1200, y:y/1860, w:554/1200, h:406/1860, radius:0})),
+  },
   'strip-2': {
     id: 'strip-2',
     label: 'Strip 2 Foto',
@@ -139,13 +150,37 @@ export const PHOTO_FILTERS: PhotoFilter[] = [
 ];
 
 /**
- * Curated 55-frame catalog with rich procedural Canvas artwork.
+ * Curated multi-genre catalog with rich procedural Canvas artwork.
  * Custom transparent PNGs can still be added anytime via `overlayUrl: '/frames/file.png'`.
  */
 const RAW_DEFAULT_FRAMES: FrameTemplate[] = [
   // =========================================================================
   // MUSIC / BAND (Wave to Earth Blue-White Cassette + Popular Indie/Rock)
   // =========================================================================
+  {
+    id: 'w2e-cherry',
+    name: 'Wave to Earth: cherry flavoured love inside your heart',
+    genre: 'music-band',
+    layout: 'strip-3',
+    description: 'Wave to Earth Cherry. Jalan saat senja dari video musik di era bad pieces.',
+    backgroundColor: '#0e243a',
+    accentColor: '#ddc598',
+    textColor: '#fce6b6',
+    footerLabel: 'cherry flavoured love inside your heart',
+    pattern: 'solid',
+  },
+  {
+    id: 'w2e-love',
+    name: 'Wave to Earth: love.',
+    genre: 'music-band',
+    layout: 'strip-4',
+    description: 'Wave to Earth Love. Detail kedai dari video lirik dan sampul 0.1 flaws and all.',
+    backgroundColor: '#f7f6f2',
+    accentColor: '#7f9e93',
+    textColor: '#17362f',
+    footerLabel: 'love.',
+    pattern: 'solid',
+  },
   {
     id: 'w2e-seasons-cassette',
     name: 'Wave to Earth: Seasons',
@@ -412,13 +447,25 @@ const RAW_DEFAULT_FRAMES: FrameTemplate[] = [
     pattern: 'movie-dune',
   },
   {
+    id: 'movie-doomsday-throne',
+    name: 'Doomsday: The Throne',
+    genre: 'movie',
+    layout: 'strip-3',
+    description: 'Doctor Doom duduk di takhta Latveria, diterangi cahaya hijau dan emas.',
+    backgroundColor: '#08170f',
+    accentColor: '#c2a261',
+    textColor: '#f8e3ac',
+    footerLabel: '',
+    pattern: 'movie-doomsday',
+  },
+  {
     id: 'movie-doomsday-strip',
     name: 'Doomsday: Latveria',
     genre: 'movie',
     layout: 'strip-4',
-    description: 'Bingkai metalik gelap dengan pendaran zamrud khas Doomsday.',
+    description: 'Bingkai metalik gelap dengan pendaran zamrud khas Doctor Doom.',
     backgroundColor: '#0A1410',
-    accentColor: '#10B981',
+    accentColor: '#628677',
     textColor: '#ECFDF5',
     footerLabel: 'DOOMSDAY',
     pattern: 'movie-doomsday',
@@ -429,9 +476,9 @@ const RAW_DEFAULT_FRAMES: FrameTemplate[] = [
     name: 'Doomsday: Archive 6',
     genre: 'movie',
     layout: 'grid-6',
-    description: 'Lembar 6 adegan film bernuansa besi gelap dan hijau zamrud.',
+    description: 'Doctor Doom dalam 6 adegan film bernuansa besi gelap dan hijau zamrud.',
     backgroundColor: '#0B1712',
-    accentColor: '#34D399',
+    accentColor: '#698f75',
     textColor: '#E2E8F0',
     footerLabel: 'DOOMSDAY - 2026',
     pattern: 'movie-doomsday',
@@ -555,63 +602,63 @@ const RAW_DEFAULT_FRAMES: FrameTemplate[] = [
   // =========================================================================
   {
     id: 'art-starry-night',
-    name: 'Starry Night',
+    name: 'Van Gogh: The Starry Night',
     genre: 'art',
     layout: 'strip-4',
     description: 'Biru malam lukisan klasik dengan bingkai emas museum.',
     backgroundColor: '#16284C',
     accentColor: '#E5B85B',
     textColor: '#FBF5E6',
-    footerLabel: 'STARRY NIGHT - 1889',
+    footerLabel: 'The Starry Night',
     pattern: 'art-museum',
     isFeatured: true,
   },
   {
     id: 'art-monet-lilies',
-    name: 'Monet Water Lilies',
+    name: 'Monet: Water Lilies',
     genre: 'art',
     layout: 'strip-2',
     description: 'Nuansa biru-hijau pastel lukisan impresionis galeri.',
     backgroundColor: '#D9E5EC',
     accentColor: '#385D82',
     textColor: '#1A344D',
-    footerLabel: 'WATER LILIES',
+    footerLabel: 'Water Lilies',
     pattern: 'art-museum',
   },
   {
     id: 'art-gallery-canvas',
-    name: 'Atelier Canvas',
+    name: 'Van Gogh: Almond Blossom',
     genre: 'art',
     layout: 'strip-3',
     description: 'Bingkai kanvas lukisan klasik bernuansa galeri seni.',
     backgroundColor: '#F2ECE1',
     accentColor: '#9C7A3C',
     textColor: '#3B2D14',
-    footerLabel: 'ATELIER GALLERY',
+    footerLabel: 'Almond Blossom',
     pattern: 'art-museum',
   },
   {
     id: 'art-oil-frame',
-    name: 'Fine Art Print 5',
+    name: 'Hokusai: The Great Wave',
     genre: 'art',
     layout: 'grid-5',
     description: 'Tata letak 5 foto bergaya pameran lukisan dan museum.',
     backgroundColor: '#243040',
     accentColor: '#D6B982',
     textColor: '#F3EBDD',
-    footerLabel: 'EXHIBITION NO. 05',
+    footerLabel: 'The Great Wave',
     pattern: 'art-museum',
   },
   {
     id: 'art-gold-museum',
-    name: 'Louvre Gold 2x2',
+    name: 'Vermeer: Girl with a Pearl Earring',
     genre: 'art',
     layout: 'grid-2x2',
     description: 'Bingkai ganda emas bergaya lukisan dinding museum.',
     backgroundColor: '#F6F1E6',
     accentColor: '#B0893D',
     textColor: '#4A3612',
-    footerLabel: 'OIL ON CANVAS',
+    footerLabel: 'Girl with a Pearl Earring',
     pattern: 'art-museum',
   },
 
@@ -945,4 +992,44 @@ const RAW_DEFAULT_FRAMES: FrameTemplate[] = [
   },
 ];
 
-export const DEFAULT_FRAMES: FrameTemplate[] = applyFrameDecorations(RAW_DEFAULT_FRAMES);
+const spiderFrames: FrameTemplate[] = ['Sunset', 'Skyline'].map(edition => ({
+  id:'movie-bnd-'+edition.toLowerCase(), name:'Spider-Man: Brand New Day / '+edition,
+  layout:'strip-3', genre:'movie', pattern:'solid',
+  description:'Spider-Man di atas atap New York.', footerLabel:'Brand New Day',
+  backgroundColor:edition==='Sunset' ? '#8d1716' : '#102438',
+  accentColor:'#ee4232', textColor:'#fff6da',
+}));
+
+const spotlight = ['movie-bnd-sunset','vg-terrace','meme-duo','vg-crows','movie-doomsday-throne','movie-doomsday-strip','art-starry-night','disney-stitch-aloha','w2e-cherry','w2e-love','w2e-seasons-cassette','anime-aot-survey','movie-doomsday-grid6'];
+export const DEFAULT_FRAMES: FrameTemplate[] = [
+  ...applyFrameDecorations(RAW_DEFAULT_FRAMES, LAYOUT_SPECS),
+  ...spiderFrames,
+  ...VAN_GOGH_FRAMES,
+  ...MEME_FRAMES,
+  ...createEditions(LAYOUT_SPECS),
+].map(frame => spotlight.includes(frame.id) ? { ...frame, isFeatured:true } : frame)
+  .sort((a,b) => {
+    const order = (id:string) => spotlight.includes(id) ? spotlight.indexOf(id) : spotlight.length;
+    return order(a.id)-order(b.id);
+  });
+
+// Reserve space for the throne below the portraits. Pointer hit tests and
+// export must use the same three windows.
+const throneLayout: LayoutSpec = {
+  ...LAYOUT_SPECS['strip-3'],
+  slots: [216, 727, 1238].map(y => ({x:.08,y:y/2160,w:.84,h:462/2160,radius:0})),
+};
+
+export function frameLayout(frame:FrameTemplate):LayoutSpec {
+  if (frame.id==='movie-doomsday-throne' || frame.id.startsWith('movie-bnd-')) return throneLayout;
+  const spec=LAYOUT_SPECS[frame.layout];
+  if (!frame.id.startsWith('vg-')) return spec;
+  // Leave the upper third open for the horizon or the crown of the flowers.
+  const grid=frame.layout==='grid-2x2';
+  const rows=grid ? 2 : spec.shotCount;
+  const step=.61/rows;
+  return {...spec, slots:spec.slots.map((slot,i)=>({
+    ...slot, y:.285+step*(grid ? Math.floor(i/2) : i), h:step-.023,
+    x:grid ? slot.x : .1, w:grid ? slot.w : .8,
+  }))};
+}

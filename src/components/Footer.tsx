@@ -11,6 +11,7 @@ interface FooterProps {
 }
 
 const POPULAR_GENRES: Array<{ id: FrameGenre; label: string }> = [
+  { id: 'meme', label: 'Meme' },
   { id: 'anime', label: 'Anime' },
   { id: 'music-band', label: 'Music / Band' },
   { id: 'retro', label: 'Retro' },

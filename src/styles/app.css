@@ -738,7 +738,9 @@
 }
 
 .genre-fan-pos-1 canvas {
-  max-height: 204px;
+  max-height: clamp(296px, 27vw, 405px);
+  max-width: 100%;
+  object-fit: contain;
   width: auto;
 }
 
@@ -941,11 +943,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem 1rem 1.25rem;
+  padding: 2.25rem .75rem 1.25rem;
 }
 
 .fcard-canvas-box canvas {
-  max-height: 204px;
+  max-height: clamp(296px, 27vw, 405px);
+  max-width: 100%;
+  object-fit: contain;
   width: auto;
   border-radius: 4px;
   box-shadow: 0 10px 22px rgba(19, 37, 68, 0.2);
@@ -1488,6 +1492,12 @@
   background-color: var(--concerto-soft);
   padding-block: clamp(1.75rem, 4vw, 3rem) clamp(3rem, 6vw, 4.5rem);
   min-height: 75dvh;
+  overflow-anchor: none;
+}
+
+.cta-editorial-band,
+footer {
+  overflow-anchor: none;
 }
 
 .catalog-topbar {
@@ -3218,9 +3228,15 @@
     height: 224px;
   }
 
+  .frame-grid, .featured-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fcard { padding: 5px; }
+  .fcard .fcard-title { font-size: 1rem; }
+  .fcard .fcard-stage { min-height: 0; }
+  .fcard .fcard-canvas-box { padding: 2rem .5rem .8rem; }
+  .fcard .fcard-canvas-box canvas { height: 56vw; max-height: 290px; }
+  .fcard-tags { flex-wrap: wrap; }
   .frame-grid,
   .featured-grid {
-    grid-template-columns: 1fr;
     gap: 1rem;
   }
 
@@ -3608,3 +3624,101 @@
 .slot-icon-danger:active {
   transform: scale(0.92);
 }
+
+.print-lights {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .print-lights i {
+    position: absolute;
+    width: 3.1%;
+    aspect-ratio: 1;
+    background: currentColor;
+    clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%);
+    animation: print-glimmer 4.1s ease-in-out infinite;
+  }
+
+  .print-lights[data-genre="music-band"] i {
+    clip-path: none;
+    height: 2px;
+    animation: print-beat 1.8s ease-in-out infinite;
+  }
+
+  .print-lights:is([data-genre="anime"], [data-genre="cute"], [data-genre="animals"]) i {
+    clip-path: none;
+    border-radius: 100% 10%;
+    animation: print-petal 6s ease-in-out infinite;
+  }
+}
+
+@keyframes print-glimmer {
+  0%, 65%, 100% { opacity: 0; transform: scale(.2) rotate(0); }
+  32% { opacity: .95; transform: scale(1.3) rotate(90deg); }
+}
+
+@keyframes print-beat {
+  0%, 100% { opacity: .3; transform: scaleX(.35); }
+  50% { opacity: 1; transform: scaleX(1.65); }
+}
+
+@keyframes print-petal {
+  0% { opacity: 0; transform: translateY(-170%) rotate(0); }
+  45% { opacity: .8; }
+  100% { opacity: 0; transform: translateY(420%) rotate(155deg); }
+}
+
+.fcard-meta {
+  font-size: .8rem;
+  opacity: .85;
+}
+.fcard .fcard-stage {
+  background: #e6e6e3;
+  border-radius: 6px;
+}
+.fcard .fcard-canvas-box canvas {
+  border-radius: 1px;
+  box-shadow: 0 6px 12px #2223, 0 1px 2px #2222;
+}
+.fcard .fcard-title { font-size: 1.08rem; }
+.fcard .fcard-body { gap: .4rem; }
+.fcard .fcard-corner-notch { font-size: .7rem; }
+@media (max-width: 900px) {
+  .catalog-page { padding-top: 1rem; }
+  .catalog-topbar { padding: 0; margin-bottom: .75rem; border: 0; }
+  .catalog-sidebar { min-width: 0; background: transparent; padding: 0; border: 0; box-shadow: none; }
+  .catalog-sidebar-title { display:none; }
+  .catalog-genre-list, .catalog-layout-bar .stabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+  }
+  .catalog-genre-item, .catalog-layout-bar .stabs-btn { flex: none; }
+  .catalog-layout { grid-template-columns: minmax(0,1fr); gap: .7rem; }
+  .catalog-main { gap: .7rem; }
+  .catalog-search-wrap { flex: 1 1 110px; min-width: 0; }
+  .catalog-layout-bar { gap:.5rem; }
+  .catalog-layout-bar .btn { padding:.55rem .9rem; min-height: 38px; font-size:.82rem; }
+  .catalog-filter-bar .cselect { min-width: 0; width: 148px; }
+  .catalog-filter-bar .cselect-trigger { min-width: 0; }
+  .fcard .fcard-title { font-size: .95rem; }
+  .fcard-head-row { flex-wrap: wrap; }
+}
+
+.meme-cue {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin: 8px 0 12px;
+}
+.meme-cue img {
+  width: min(32%, 144px);
+  aspect-ratio: 554 / 406;
+  object-fit: cover;
+  border-radius: 8px;
+}
+.meme-cue p { margin: 4px 0 0; font-size: .85rem; }

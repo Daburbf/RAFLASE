@@ -1,4 +1,5 @@
 export type FrameGenre =
+  | 'meme'
   | 'anime'
   | 'disney'
   | 'playful'
@@ -13,6 +14,7 @@ export type FrameGenre =
   | 'minimal';
 
 export type FrameLayout =
+  | 'meme-4'
   | 'strip-2'
   | 'strip-3'
   | 'strip-4'
@@ -78,10 +80,7 @@ export interface FrameSticker {
   opacity?: number;
   /** Subtle drop shadow for die-cut depth */
   shadow?: boolean;
-  /** Optional rounded sticker badge border (great for portrait/poster art) */
-  badge?: boolean;
-  /** Optional invert filter for dark monochrome logos on dark frames */
-  invert?: boolean;
+
 }
 
 export interface FrameQuoteBadge {
@@ -119,6 +118,8 @@ export interface FrameTemplate {
   pattern: FramePattern;
   /** Rich surface texture layered over the frame background */
   texture?: FrameTexture;
+  paintingUrl?: string;
+  memes?: [string, string, string, string];
   /** Bold stylized editorial header text lockup */
   headerTitle?: string;
   /** Optional comic/editorial quote cutout badge between slots */

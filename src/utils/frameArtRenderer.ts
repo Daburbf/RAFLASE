@@ -416,30 +416,13 @@ export function drawRichFrameBackground(
     }
 
     case 'movie-doomsday': {
-      // Metallic gunmetal + deep Latverian emerald energy seams + corner rivets
-      const metal = ctx.createLinearGradient(0, 0, width, height);
-      metal.addColorStop(0, '#09110E');
-      metal.addColorStop(0.5, '#10211A');
-      metal.addColorStop(1, '#08100D');
-      ctx.fillStyle = metal;
-      ctx.fillRect(0, 0, width, height);
-
-      // Emerald energy glow from edges
-      const em = ctx.createRadialGradient(width * 0.5, height - 120 * u, 10 * u, width * 0.5, height - 120 * u, width * 0.65);
-      em.addColorStop(0, 'rgba(16, 185, 129, 0.38)');
-      em.addColorStop(1, 'rgba(16, 185, 129, 0)');
-      ctx.fillStyle = em;
-      ctx.fillRect(0, 0, width, height);
-
-      // Bolted metallic border
-      ctx.strokeStyle = '#10B981';
-      ctx.globalAlpha = 0.68;
-      ctx.lineWidth = 4 * u;
-      ctx.strokeRect(22 * u, 22 * u, width - 44 * u, height - 44 * u);
-      ctx.strokeStyle = '#9CA3AF';
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = 2 * u;
-      ctx.strokeRect(34 * u, 34 * u, width - 68 * u, height - 68 * u);
+      const steel = ctx.createLinearGradient(0,0,width,height);
+      steel.addColorStop(0,'#040907');
+      steel.addColorStop(.38,'#1a352d');
+      steel.addColorStop(.68,'#0c1b18');
+      steel.addColorStop(1,'#060907');
+      ctx.fillStyle=steel;
+      ctx.fillRect(0,0,width,height);
       break;
     }
 

@@ -977,6 +977,15 @@ export function PhotoboothStudio({
               </span>
             </div>
 
+            {selectedFrame.memes && (
+              <div className="meme-cue">
+                <img src={selectedFrame.memes[activeSlot]} alt={`Contoh pose ${activeSlot+1}`} />
+                <div>
+                  <strong>Pose {activeSlot+1} dari 4</strong>
+                  <p>Tiru ekspresi ini bareng temanmu. Foto kalian akan muncul di sebelah kiri meme.</p>
+                </div>
+              </div>
+            )}
             {mode === 'camera' ? (
               <>
                 <div

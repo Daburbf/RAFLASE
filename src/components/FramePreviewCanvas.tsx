@@ -18,7 +18,7 @@ interface FramePreviewCanvasProps {
 
 export function FramePreviewCanvas({
   frame,
-  photos = [],
+  photos,
   filterId = 'none',
   photoAdjustments,
   stickerScale = 1,
@@ -36,25 +36,43 @@ export function FramePreviewCanvas({
     if (!canvas) return;
     let cancelled = false;
 
-    void renderPhotoStripToCanvas(canvas, {
-      frame,
-      photos,
-      filterId,
-      photoAdjustments,
-      stickerScale,
-      caption,
-      showDate,
-      scale,
-    }).catch(() => {
-      if (!cancelled) {
-        // Keep previous canvas state if an image fails to load
-      }
-    });
+    const paint = () => {
+      const buffer = document.createElement('canvas');
+      void renderPhotoStripToCanvas(buffer, {
+        frame,
+        photos: photos ?? [],
+        filterId,
+        photoAdjustments,
+        stickerScale,
+        caption,
+        showDate,
+        scale,
+      }).then(() => {
+        if (cancelled) return;
+        canvas.width = buffer.width;
+        canvas.height = buffer.height;
+        canvas.getContext('2d')?.drawImage(buffer, 0, 0);
+      }).catch((error) => {
+        if (!cancelled) console.warn('Pratinjau tidak tersedia', error);
+      });
 
+    };
+    let observer: IntersectionObserver | undefined;
+    if (!photos && 'IntersectionObserver' in window) {
+      observer = new IntersectionObserver(entries => {
+        if (cancelled || !entries.some(entry => entry.isIntersecting)) return;
+        observer?.disconnect();
+        paint();
+      }, {rootMargin:'500px'});
+      observer.observe(canvas);
+    } else {
+      paint();
+    }
     return () => {
+      observer?.disconnect();
       cancelled = true;
     };
-  }, [frame, photos, filterId, photoAdjustments, stickerScale, caption, showDate, scale]);
+  }, [frame, spec, photos, filterId, photoAdjustments, stickerScale, caption, showDate, scale]);
 
   return (
     <canvas

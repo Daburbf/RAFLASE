@@ -122,7 +122,7 @@ export function CurvedFrameCarousel({
                 <div className="curved-card-canvas">
                   <FramePreviewCanvas
                     frame={frame}
-                    scale={0.18}
+                    scale={0.32}
                     showDate={false}
                     ariaLabel={`Pratinjau ${frame.name}`}
                   />

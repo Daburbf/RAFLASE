@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { LAYOUT_SPECS } from '../data/frames';
+import { frameLayout } from '../data/frames';
 import type { FrameTemplate, PhotoAdjustment, PhotoFilterId } from '../types/booth';
 import { FramePreviewCanvas } from './FramePreviewCanvas';
 
@@ -35,7 +35,7 @@ export function InteractiveStripPreview({
   onResetAdjustment,
 }: InteractiveStripPreviewProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const spec = LAYOUT_SPECS[frame.layout];
+  const spec = frameLayout(frame);
   const hasAnyPhoto = photos.some(Boolean);
   const activeHasPhoto = Boolean(photos[activeSlot]);
 
@@ -83,6 +83,10 @@ export function InteractiveStripPreview({
     if (!el) return;
 
     const hitSlot = findSlotAtPoint(e.clientX, e.clientY);
+    if (frame.memes && (hitSlot < 0 || !photos[hitSlot])) {
+      if (hitSlot >= 0) onSelectSlot(hitSlot);
+      return;
+    }
     const targetSlot = hitSlot >= 0 && photos[hitSlot] ? hitSlot : activeHasPhoto ? activeSlot : -1;
     if (targetSlot < 0) return;
 
@@ -188,6 +192,19 @@ export function InteractiveStripPreview({
             className="preview-canvas"
             ariaLabel={`Pratinjau strip foto dengan frame ${frame.name}`}
           />
+
+          {!frame.isCustomUpload && !frame.memes && frame.genre !== 'minimal' && (
+            <span className="print-lights" aria-hidden="true" data-genre={frame.genre}
+              style={{ color: frame.paintingUrl ? '#fff0a6' : frame.accentColor }}>
+              {Array.from({ length: 10 }, (_, index) => (
+                <i key={index} style={{
+                  left: index % 2 ? '95%' : '2%',
+                  top: (7 + (index * 37) % 83) + '%',
+                  animationDelay: (-index * .71) + 's',
+                }} />
+              ))}
+            </span>
+          )}
 
           {/* Subtle active slot highlight ring so user sees which photo they are adjusting */}
           {activeHasPhoto && spec.slots[activeSlot] && (
