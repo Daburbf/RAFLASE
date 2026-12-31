@@ -1,0 +1,80 @@
+:root {
+  /* Core 4-color coastal palette unified from Header -> Hero -> Body -> Footer */
+  --deep-blue: #2a4d88;
+  --deep-blue-dark: #19325e;
+  --deep-blue-darker: #0b1633;
+  --ocean-city: #7c94b8;
+  --ocean-city-deep: #55729e;
+  --glacial-salt: #b1bbc8;
+  --glacial-tint: #e6edf6;
+  --concerto: #d9d9d8;
+  --concerto-soft: #f2f5fa;
+  --surface-white: #ffffff;
+
+  /* Purposeful tonal gradients built strictly from the 4 reference colors */
+  --hero-gradient: linear-gradient(128deg, #162b50 0%, #2a4d88 58%, #54729f 100%);
+  --card-stage-light: linear-gradient(180deg, #c6d0dd 0%, #b1bbc8 100%);
+  --card-stage-dark: linear-gradient(180deg, #9fb0c7 0%, #7c94b8 100%);
+
+  /* High-contrast text tokens (WCAG AA/AAA) */
+  --ink-primary: #132544;
+  --ink-secondary: #2a4d88;
+  --ink-muted: #465b7d;
+  --text-on-dark: #f4f6f9;
+  --text-on-dark-muted: rgba(217, 217, 216, 0.9);
+
+  /* Hairline borders & interactive tints */
+  --brand-soft: rgba(42, 77, 136, 0.09);
+  --brand-soft-strong: rgba(42, 77, 136, 0.16);
+  --brand-border: rgba(42, 77, 136, 0.18);
+  --brand-border-strong: rgba(42, 77, 136, 0.38);
+  --light-border: rgba(217, 217, 216, 0.28);
+  --light-border-strong: rgba(217, 217, 216, 0.56);
+
+  /* Camera viewfinder stage */
+  --stage-bg: #101b30;
+  --stage-ink: #f4f6f9;
+
+  /* Semantic aliases */
+  --wine: var(--deep-blue);
+  --burgundy: var(--deep-blue-dark);
+  --oxblood: var(--deep-blue-darker);
+  --sand: var(--concerto-soft);
+  --sand-elevated: var(--surface-white);
+  --sand-recessed: var(--glacial-tint);
+  --sand-on-dark: var(--text-on-dark);
+  --sand-on-dark-muted: var(--text-on-dark-muted);
+  --wine-soft: var(--brand-soft);
+  --wine-soft-strong: var(--brand-soft-strong);
+  --wine-border: var(--brand-border);
+  --wine-border-strong: var(--brand-border-strong);
+  --sand-border: var(--light-border);
+  --sand-border-strong: var(--light-border-strong);
+
+  /* Typography: Bricolage Grotesque (distinctive modern display) + Instrument Sans (crisp UI) */
+  --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-body: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* Fluid type scale */
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1rem;
+  --text-lg: 1.0625rem;
+  --text-xl: clamp(1.25rem, 1.1rem + 0.55vw, 1.5rem);
+  --text-2xl: clamp(1.75rem, 1.4rem + 1.35vw, 2.5rem);
+  --text-hero: clamp(2.25rem, 1.6rem + 2.75vw, 3.85rem);
+
+  /* Consistent deliberate radii */
+  --radius-sm: 8px;
+  --radius-btn: 10px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-card: 22px;
+
+  /* Spacing rhythm */
+  --container-max: 1180px;
+  --gutter: clamp(1rem, 3vw, 2.25rem);
+
+  /* Motion */
+  --transition-fast: 160ms ease;
+}
