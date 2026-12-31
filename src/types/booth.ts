@@ -1,5 +1,6 @@
 export type FrameGenre =
   | 'anime'
+  | 'disney'
   | 'playful'
   | 'music-band'
   | 'fun'
@@ -28,7 +29,19 @@ export type FramePattern =
   | 'checker'
   | 'film-sprockets'
   | 'stamp-border'
-  | 'ribbon-scallop';
+  | 'ribbon-scallop'
+  | 'wave-cassette'
+  | 'indie-cd'
+  | 'cat-paws'
+  | 'anime-scout'
+  | 'anime-cursed'
+  | 'anime-haori'
+  | 'anime-ghibli'
+  | 'movie-dune'
+  | 'movie-doomsday'
+  | 'movie-clapper'
+  | 'art-museum'
+  | 'y2k-chrome';
 
 export interface FrameSlotRect {
   /** Normalized 0..1 coordinates relative to final canvas width/height */
@@ -37,6 +50,60 @@ export interface FrameSlotRect {
   w: number;
   h: number;
   radius?: number;
+}
+
+export type FrameTexture =
+  | 'none'
+  | 'paper'
+  | 'grunge'
+  | 'halftone'
+  | 'metallic'
+  | 'film'
+  | 'canvas'
+  | 'coastal'
+  | 'sparkle';
+
+export interface FrameSticker {
+  /** Transparent PNG/SVG/JPG artwork path in /stickers/... or /real-art/... */
+  src: string;
+  /** Normalized 0..1 center X coordinate */
+  x: number;
+  /** Normalized 0..1 center Y coordinate */
+  y: number;
+  /** Normalized 0..1 width relative to frame width */
+  w: number;
+  /** Rotation in degrees */
+  rotate?: number;
+  /** Optional opacity 0..1 */
+  opacity?: number;
+  /** Subtle drop shadow for die-cut depth */
+  shadow?: boolean;
+  /** Optional rounded sticker badge border (great for portrait/poster art) */
+  badge?: boolean;
+  /** Optional invert filter for dark monochrome logos on dark frames */
+  invert?: boolean;
+}
+
+export interface FrameQuoteBadge {
+  text: string;
+  /** Normalized 0..1 center X */
+  x: number;
+  /** Normalized 0..1 center Y */
+  y: number;
+  bg?: string;
+  color?: string;
+  rotate?: number;
+}
+
+export interface FramePlayerWidget {
+  title: string;
+  artist: string;
+  /** Optional real album cover image URL */
+  coverUrl?: string;
+  /** 0..1 progress bar fill */
+  progress?: number;
+  /** Dark or light frosted player bar */
+  theme?: 'dark' | 'blue' | 'light';
 }
 
 export interface FrameTemplate {
@@ -50,6 +117,18 @@ export interface FrameTemplate {
   textColor: string;
   footerLabel: string;
   pattern: FramePattern;
+  /** Rich surface texture layered over the frame background */
+  texture?: FrameTexture;
+  /** Bold stylized editorial header text lockup */
+  headerTitle?: string;
+  /** Optional comic/editorial quote cutout badge between slots */
+  quoteBadge?: FrameQuoteBadge;
+  /** Optional multiple delicate lyric/caption pills tucked on slot dividers */
+  lyricPills?: FrameQuoteBadge[];
+  /** Optional mini music player widget at the bottom of the strip */
+  playerWidget?: FramePlayerWidget;
+  /** Real illustrated transparent PNG stickers layered over the frame & slot corners */
+  stickers?: FrameSticker[];
   /** Marks frames highlighted in the "Lagi Ramai" section on the home page */
   isFeatured?: boolean;
   /**
@@ -101,6 +180,17 @@ export interface CameraEffect {
   id: CameraEffectId;
   label: string;
   category: 'none' | 'face';
+}
+
+export interface PhotoAdjustment {
+  /** 0.75..2.2 scale (below 1 shows wide/un-cropped framing) */
+  zoom: number;
+  /** -50..50 horizontal pan percentage */
+  offsetX: number;
+  /** -50..50 vertical pan percentage */
+  offsetY: number;
+  /** -25..25 subtle tilt or 90-degree rotation in degrees */
+  rotate: number;
 }
 
 export interface LayoutSpec {

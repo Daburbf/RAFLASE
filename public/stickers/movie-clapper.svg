@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 260">
+  <defs>
+    <linearGradient id="slate" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2D323E"/>
+      <stop offset="100%" stop-color="#111319"/>
+    </linearGradient>
+  </defs>
+  <!-- Clapperboard Top Arm (angled open) -->
+  <g transform="translate(24, 58) rotate(-14)">
+    <rect x="0" y="0" width="218" height="36" rx="5" fill="#181B22" stroke="#E8EDF5" stroke-width="2.5"/>
+    <path d="M24 0 L48 0 L34 36 L10 36 Z M78 0 L102 0 L88 36 L64 36 Z M132 0 L156 0 L142 36 L118 36 Z M186 0 L210 0 L196 36 L172 36 Z" fill="#F4F6FA"/>
+  </g>
+  <!-- Clapperboard Lower Bar -->
+  <rect x="28" y="88" width="220" height="32" rx="3" fill="#181B22" stroke="#E8EDF5" stroke-width="2.5"/>
+  <path d="M46 88 L70 88 L84 120 L60 120 Z M100 88 L124 88 L138 120 L114 120 Z M154 88 L178 88 L192 120 L168 120 Z M208 88 L232 88 L244 120 L222 120 Z" fill="#F4F6FA"/>
+  <!-- Slate Body -->
+  <rect x="28" y="120" width="220" height="122" rx="6" fill="url(#slate)" stroke="#E8EDF5" stroke-width="2.5"/>
+  <line x1="42" y1="158" x2="234" y2="158" stroke="#E8EDF5" stroke-width="1.5" opacity="0.45"/>
+  <line x1="42" y1="196" x2="234" y2="196" stroke="#E8EDF5" stroke-width="1.5" opacity="0.45"/>
+  <line x1="138" y1="126" x2="138" y2="158" stroke="#E8EDF5" stroke-width="1.5" opacity="0.45"/>
+  <!-- Hinge Rivets -->
+  <circle cx="40" cy="96" r="4" fill="#D4DCE8"/>
+  <circle cx="40" cy="112" r="4" fill="#D4DCE8"/>
+</svg>

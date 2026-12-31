@@ -1,10 +1,20 @@
 import { LAYOUT_SPECS, PHOTO_FILTERS } from '../data/frames';
-import type { FrameTemplate, PhotoFilterId } from '../types/booth';
+import type {
+  FramePlayerWidget,
+  FrameQuoteBadge,
+  FrameTemplate,
+  FrameTexture,
+  PhotoAdjustment,
+  PhotoFilterId,
+} from '../types/booth';
+import { drawRichFrameBackground, drawRichFrameForeground } from './frameArtRenderer';
 
 export interface RenderStripOptions {
   frame: FrameTemplate;
   photos: Array<string | null>;
   filterId: PhotoFilterId;
+  photoAdjustments?: Array<PhotoAdjustment | undefined>;
+  stickerScale?: number;
   caption?: string;
   showDate?: boolean;
   scale?: number;
@@ -33,6 +43,300 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return promise;
 }
 
+function drawSurfaceTexture(
+  ctx: CanvasRenderingContext2D,
+  texture: FrameTexture | undefined,
+  accentColor: string,
+  textColor: string,
+  width: number,
+  height: number,
+  scale: number
+) {
+  if (!texture || texture === 'none') return;
+
+  ctx.save();
+  if (texture === 'grunge' || texture === 'metallic') {
+    // Atmospheric smoky poster vignette + subtle metallic diagonal sheen
+    const radial = ctx.createRadialGradient(
+      width * 0.28,
+      height * 0.22,
+      width * 0.05,
+      width * 0.5,
+      height * 0.5,
+      height * 0.78
+    );
+    radial.addColorStop(0, accentColor);
+    radial.addColorStop(1, 'transparent');
+    ctx.globalAlpha = texture === 'metallic' ? 0.22 : 0.16;
+    ctx.fillStyle = radial;
+    ctx.fillRect(0, 0, width, height);
+
+    // Subtle dark vignette edges for cinematic poster depth
+    const vig = ctx.createRadialGradient(
+      width * 0.5,
+      height * 0.5,
+      width * 0.28,
+      width * 0.5,
+      height * 0.5,
+      height * 0.72
+    );
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.42)');
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, width, height);
+
+    // Fine metallic/grunge scratches
+    ctx.strokeStyle = textColor;
+    ctx.globalAlpha = 0.07;
+    ctx.lineWidth = Math.max(1, 1.2 * scale);
+    for (let i = 0; i < 18; i += 1) {
+      const x1 = ((i * 73) % 100) / 100 * width;
+      const y1 = ((i * 41) % 100) / 100 * height;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + width * 0.22, y1 - height * 0.06);
+      ctx.stroke();
+    }
+  } else if (texture === 'halftone') {
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.14;
+    const step = Math.max(8, Math.round(18 * scale));
+    for (let y = 0; y < height; y += step) {
+      const rowProgress = Math.abs(y / height - 0.5) * 2;
+      const dotR = Math.max(0.8, rowProgress * 2.8 * scale);
+      for (let x = (y % (step * 2) === 0 ? 0 : step / 2); x < width; x += step) {
+        ctx.beginPath();
+        ctx.arc(x, y, dotR, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  } else if (texture === 'coastal') {
+    // Soft dreamy coastal ocean mist gradient
+    const topGlow = ctx.createLinearGradient(0, 0, width, height);
+    topGlow.addColorStop(0, 'rgba(138, 198, 255, 0.26)');
+    topGlow.addColorStop(0.45, 'rgba(255, 255, 255, 0.04)');
+    topGlow.addColorStop(1, 'rgba(29, 78, 137, 0.22)');
+    ctx.fillStyle = topGlow;
+    ctx.fillRect(0, 0, width, height);
+  } else if (texture === 'paper' || texture === 'canvas') {
+    ctx.strokeStyle = textColor;
+    ctx.globalAlpha = texture === 'canvas' ? 0.055 : 0.038;
+    ctx.lineWidth = Math.max(0.6, scale);
+    const gap = Math.max(6, Math.round(12 * scale));
+    for (let y = 0; y < height; y += gap) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(width, y);
+      ctx.stroke();
+    }
+    if (texture === 'canvas') {
+      for (let x = 0; x < width; x += gap) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+    }
+  } else if (texture === 'film') {
+    // Warm analog light leak along left edge
+    const leak = ctx.createLinearGradient(0, 0, width * 0.45, height * 0.4);
+    leak.addColorStop(0, 'rgba(255, 138, 66, 0.16)');
+    leak.addColorStop(1, 'rgba(255, 138, 66, 0)');
+    ctx.fillStyle = leak;
+    ctx.fillRect(0, 0, width, height);
+  } else if (texture === 'sparkle') {
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.24;
+    for (let i = 0; i < 24; i += 1) {
+      const sx = ((i * 53 + 11) % 94 + 3) / 100 * width;
+      const sy = ((i * 37 + 7) % 94 + 3) / 100 * height;
+      const r = ((i % 3) + 1.5) * 2.4 * scale;
+      ctx.beginPath();
+      ctx.moveTo(sx, sy - r);
+      ctx.quadraticCurveTo(sx, sy, sx + r, sy);
+      ctx.quadraticCurveTo(sx, sy, sx, sy + r);
+      ctx.quadraticCurveTo(sx, sy, sx - r, sy);
+      ctx.quadraticCurveTo(sx, sy, sx, sy - r);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
+function drawQuoteBadge(
+  ctx: CanvasRenderingContext2D,
+  badge: FrameQuoteBadge,
+  width: number,
+  height: number,
+  scale: number,
+  compact = false
+) {
+  const cx = badge.x * width;
+  const cy = badge.y * height;
+  const fontSize = Math.round((compact ? 17 : 20) * scale);
+
+  ctx.save();
+  ctx.translate(cx, cy);
+  if (badge.rotate) {
+    ctx.rotate((badge.rotate * Math.PI) / 180);
+  }
+
+  ctx.font = `${compact ? 600 : 700} ${fontSize}px "Instrument Sans", "Bricolage Grotesque", sans-serif`;
+  const lines = badge.text.split('\n');
+  const maxLineW = Math.max(...lines.map((line) => ctx.measureText(line).width));
+  const padX = (compact ? 14 : 16) * scale;
+  const padY = (compact ? 7 : 9) * scale;
+  const lineH = fontSize * 1.2;
+  const boxW = maxLineW + padX * 2;
+  const boxH = lines.length * lineH + padY * 2;
+  const radius = compact ? boxH / 2 : 8 * scale;
+
+  ctx.shadowColor = 'rgba(11, 22, 51, 0.2)';
+  ctx.shadowBlur = 10 * scale;
+  ctx.shadowOffsetY = 3 * scale;
+
+  ctx.fillStyle = badge.bg ?? '#FFFFFF';
+  drawRoundedRectPath(ctx, -boxW / 2, -boxH / 2, boxW, boxH, radius);
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(11, 22, 51, 0.14)';
+  ctx.lineWidth = Math.max(0.8, 1.2 * scale);
+  ctx.stroke();
+
+  ctx.fillStyle = badge.color ?? '#0B1633';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  lines.forEach((line, idx) => {
+    const offsetY = (idx - (lines.length - 1) / 2) * lineH;
+    ctx.fillText(line, 0, offsetY);
+  });
+
+  ctx.restore();
+}
+
+async function drawMusicPlayerWidget(
+  ctx: CanvasRenderingContext2D,
+  player: FramePlayerWidget,
+  width: number,
+  height: number,
+  scale: number
+) {
+  const barW = Math.min(width * 0.82, 700 * scale);
+  const barH = Math.round(118 * scale);
+  const x = (width - barW) / 2;
+  const y = height - barH - Math.round(height * 0.015);
+  const radius = 14 * scale;
+
+  const isLight = player.theme === 'light';
+  const isBlue = player.theme === 'blue';
+
+  let coverImg: HTMLImageElement | null = null;
+  if (player.coverUrl) {
+    try {
+      coverImg = await loadImage(player.coverUrl);
+    } catch {
+      coverImg = null;
+    }
+  }
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(8, 18, 40, 0.24)';
+  ctx.shadowBlur = 14 * scale;
+  ctx.shadowOffsetY = 4 * scale;
+
+  if (isLight) {
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+  } else if (isBlue) {
+    const grad = ctx.createLinearGradient(x, y, x + barW, y + barH);
+    grad.addColorStop(0, 'rgba(30, 62, 114, 0.93)');
+    grad.addColorStop(1, 'rgba(15, 34, 68, 0.95)');
+    ctx.fillStyle = grad;
+  } else {
+    ctx.fillStyle = 'rgba(15, 20, 32, 0.92)';
+  }
+
+  drawRoundedRectPath(ctx, x, y, barW, barH, radius);
+  ctx.fill();
+
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = isLight ? 'rgba(42, 77, 136, 0.22)' : 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = Math.max(1, 1.5 * scale);
+  ctx.stroke();
+
+  const pad = 16 * scale;
+  let contentLeft = x + pad;
+
+  // Draw REAL Album Cover thumbnail on the left of the Music Player bar
+  if (coverImg) {
+    const coverSize = barH - pad * 2;
+    ctx.save();
+    drawRoundedRectPath(ctx, x + pad, y + pad, coverSize, coverSize, 8 * scale);
+    ctx.clip();
+    drawCoverImage(ctx, coverImg, x + pad, y + pad, coverSize, coverSize);
+    ctx.restore();
+    contentLeft = x + pad + coverSize + 16 * scale;
+  }
+
+  const contentW = x + barW - pad - contentLeft;
+  const fg = isLight ? '#102447' : '#F4F7FC';
+  const fgMuted = isLight ? 'rgba(16, 36, 71, 0.64)' : 'rgba(244, 247, 252, 0.68)';
+
+  // Title & Artist
+  ctx.fillStyle = fg;
+  ctx.font = `700 ${Math.round(21 * scale)}px "Bricolage Grotesque", sans-serif`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText(player.title, contentLeft, y + 15 * scale);
+
+  ctx.fillStyle = fgMuted;
+  ctx.font = `500 ${Math.round(14 * scale)}px "Instrument Sans", sans-serif`;
+  ctx.fillText(player.artist, contentLeft, y + 40 * scale);
+
+  // Scrubber Track
+  const trackY = y + 67 * scale;
+  const progress = Math.max(0.08, Math.min(0.92, player.progress ?? 0.42));
+
+  ctx.fillStyle = isLight ? 'rgba(16, 36, 71, 0.16)' : 'rgba(255, 255, 255, 0.22)';
+  drawRoundedRectPath(ctx, contentLeft, trackY, contentW, 4 * scale, 2 * scale);
+  ctx.fill();
+
+  ctx.fillStyle = fg;
+  drawRoundedRectPath(ctx, contentLeft, trackY, contentW * progress, 4 * scale, 2 * scale);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.arc(contentLeft + contentW * progress, trackY + 2 * scale, 5.5 * scale, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Playback controls (Prev | Pause | Next)
+  const ctrlY = y + 93 * scale;
+  const midX = contentLeft + contentW / 2;
+  ctx.fillStyle = fg;
+
+  ctx.fillRect(midX - 6 * scale, ctrlY - 8 * scale, 4 * scale, 16 * scale);
+  ctx.fillRect(midX + 2 * scale, ctrlY - 8 * scale, 4 * scale, 16 * scale);
+
+  ctx.beginPath();
+  ctx.moveTo(midX - 38 * scale, ctrlY);
+  ctx.lineTo(midX - 24 * scale, ctrlY - 7 * scale);
+  ctx.lineTo(midX - 24 * scale, ctrlY + 7 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(midX - 41 * scale, ctrlY - 7 * scale, 2.5 * scale, 14 * scale);
+
+  ctx.beginPath();
+  ctx.moveTo(midX + 38 * scale, ctrlY);
+  ctx.lineTo(midX + 24 * scale, ctrlY - 7 * scale);
+  ctx.lineTo(midX + 24 * scale, ctrlY + 7 * scale);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(midX + 38.5 * scale, ctrlY - 7 * scale, 2.5 * scale, 14 * scale);
+
+  ctx.restore();
+}
+
 function drawRoundedRectPath(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -57,190 +361,52 @@ function drawCoverImage(
   dx: number,
   dy: number,
   dw: number,
-  dh: number
+  dh: number,
+  adj?: PhotoAdjustment
 ) {
   const imgRatio = img.naturalWidth / img.naturalHeight;
   const boxRatio = dw / dh;
 
-  let sx = 0;
-  let sy = 0;
-  let sw = img.naturalWidth;
-  let sh = img.naturalHeight;
+  const zoom = adj?.zoom ?? 1;
+  const offsetX = adj?.offsetX ?? 0;
+  const offsetY = adj?.offsetY ?? 0;
+  const rotate = adj?.rotate ?? 0;
 
+  // Compute cover base size inside the slot
+  let drawW = dw;
+  let drawH = dh;
   if (imgRatio > boxRatio) {
-    sw = img.naturalHeight * boxRatio;
-    sx = (img.naturalWidth - sw) / 2;
+    drawH = dh;
+    drawW = dh * imgRatio;
   } else {
-    sh = img.naturalWidth / boxRatio;
-    sy = (img.naturalHeight - sh) / 2;
+    drawW = dw;
+    drawH = dw / imgRatio;
   }
 
-  ctx.drawImage(img, sx, sy, sw, sh, dx, dy, dw, dh);
-}
+  // If user zoomed out (< 1), paint a subtle blurred background fill so edges stay seamless
+  if (zoom < 0.99) {
+    ctx.save();
+    ctx.filter = `${ctx.filter === 'none' ? '' : `${ctx.filter} `}blur(14px) brightness(0.88)`.trim();
+    ctx.drawImage(
+      img,
+      dx + (dw - drawW * 1.08) / 2,
+      dy + (dh - drawH * 1.08) / 2,
+      drawW * 1.08,
+      drawH * 1.08
+    );
+    ctx.restore();
+  }
 
-function drawFramePattern(
-  ctx: CanvasRenderingContext2D,
-  frame: FrameTemplate,
-  width: number,
-  height: number
-) {
   ctx.save();
-  ctx.fillStyle = frame.backgroundColor;
-  ctx.fillRect(0, 0, width, height);
-
-  const unit = width / 900;
-
-  switch (frame.pattern) {
-    case 'solid': {
-      ctx.strokeStyle = frame.accentColor;
-      ctx.globalAlpha = 0.28;
-      ctx.lineWidth = 3 * unit;
-      ctx.strokeRect(20 * unit, 20 * unit, width - 40 * unit, height - 40 * unit);
-      break;
-    }
-
-    case 'manga-lines': {
-      ctx.strokeStyle = frame.accentColor;
-      ctx.globalAlpha = 0.14;
-      ctx.lineWidth = 2 * unit;
-      for (let y = 0; y < height; y += 22 * unit) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 0.9;
-      ctx.lineWidth = 8 * unit;
-      ctx.strokeRect(18 * unit, 18 * unit, width - 36 * unit, height - 36 * unit);
-      break;
-    }
-
-    case 'confetti-dots': {
-      const colors = [frame.accentColor, '#7F011F', '#E29D3E', '#2A6F68'];
-      const step = 64 * unit;
-      let idx = 0;
-      for (let y = 26 * unit; y < height; y += step) {
-        for (let x = 24 * unit; x < width; x += step) {
-          ctx.fillStyle = colors[idx % colors.length];
-          ctx.globalAlpha = 0.22;
-          ctx.beginPath();
-          const offsetX = ((idx % 3) - 1) * 10 * unit;
-          const radius = (6 + (idx % 4) * 3) * unit;
-          ctx.arc(x + offsetX, y, radius, 0, Math.PI * 2);
-          ctx.fill();
-          idx += 1;
-        }
-      }
-      break;
-    }
-
-    case 'band-poster': {
-      ctx.strokeStyle = frame.accentColor;
-      ctx.lineWidth = 10 * unit;
-      ctx.strokeRect(18 * unit, 18 * unit, width - 36 * unit, height - 36 * unit);
-
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = 2 * unit;
-      ctx.strokeRect(36 * unit, 36 * unit, width - 72 * unit, height - 72 * unit);
-
-      // Corner registration marks
-      const mark = 26 * unit;
-      ctx.globalAlpha = 0.85;
-      ctx.fillStyle = frame.accentColor;
-      ctx.fillRect(18 * unit, 18 * unit, mark, mark);
-      ctx.fillRect(width - 18 * unit - mark, 18 * unit, mark, mark);
-      ctx.fillRect(18 * unit, height - 18 * unit - mark, mark, mark);
-      ctx.fillRect(width - 18 * unit - mark, height - 18 * unit - mark, mark, mark);
-      break;
-    }
-
-    case 'vinyl-grooves': {
-      ctx.strokeStyle = frame.accentColor;
-      ctx.globalAlpha = 0.16;
-      ctx.lineWidth = 2 * unit;
-      const cx = width / 2;
-      const cy = height - 120 * unit;
-      for (let r = 80 * unit; r < width * 0.9; r += 26 * unit) {
-        ctx.beginPath();
-        ctx.arc(cx, cy, r, Math.PI, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.globalAlpha = 0.5;
-      ctx.lineWidth = 3 * unit;
-      ctx.strokeRect(24 * unit, 24 * unit, width - 48 * unit, height - 48 * unit);
-      break;
-    }
-
-    case 'checker': {
-      const size = 28 * unit;
-      ctx.fillStyle = frame.accentColor;
-      ctx.globalAlpha = 0.18;
-      // Top and bottom checker strip
-      for (let row = 0; row < 2; row += 1) {
-        for (let x = 0; x < width; x += size) {
-          const col = Math.floor(x / size);
-          if ((row + col) % 2 === 0) {
-            ctx.fillRect(x, row * size, size, size);
-            ctx.fillRect(x, height - (row + 1) * size, size, size);
-          }
-        }
-      }
-      // Left and right checker edge
-      for (let y = size * 2; y < height - size * 2; y += size) {
-        const row = Math.floor(y / size);
-        if (row % 2 === 0) {
-          ctx.fillRect(0, y, size, size);
-          ctx.fillRect(width - size, y, size, size);
-        }
-      }
-      break;
-    }
-
-    case 'film-sprockets': {
-      ctx.fillStyle = frame.accentColor;
-      ctx.globalAlpha = 0.42;
-      const holeW = 24 * unit;
-      const holeH = 38 * unit;
-      const gap = 74 * unit;
-      for (let y = 40 * unit; y < height - 60 * unit; y += gap) {
-        drawRoundedRectPath(ctx, 18 * unit, y, holeW, holeH, 5 * unit);
-        ctx.fill();
-        drawRoundedRectPath(ctx, width - 18 * unit - holeW, y, holeW, holeH, 5 * unit);
-        ctx.fill();
-      }
-      break;
-    }
-
-    case 'stamp-border': {
-      ctx.strokeStyle = frame.accentColor;
-      ctx.globalAlpha = 0.45;
-      ctx.setLineDash([12 * unit, 10 * unit]);
-      ctx.lineWidth = 4 * unit;
-      ctx.strokeRect(22 * unit, 22 * unit, width - 44 * unit, height - 44 * unit);
-      ctx.setLineDash([]);
-      ctx.globalAlpha = 0.25;
-      ctx.lineWidth = 2 * unit;
-      ctx.strokeRect(36 * unit, 36 * unit, width - 72 * unit, height - 72 * unit);
-      break;
-    }
-
-    case 'ribbon-scallop': {
-      ctx.strokeStyle = frame.accentColor;
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = 3 * unit;
-      const r = 18 * unit;
-      for (let x = r * 2; x < width - r; x += r * 2) {
-        ctx.beginPath();
-        ctx.arc(x, 22 * unit, r, 0, Math.PI);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x, height - 22 * unit, r, Math.PI, Math.PI * 2);
-        ctx.stroke();
-      }
-      break;
-    }
+  const cx = dx + dw / 2 + (offsetX / 100) * dw;
+  const cy = dy + dh / 2 + (offsetY / 100) * dh;
+  ctx.translate(cx, cy);
+  if (rotate !== 0) {
+    ctx.rotate((rotate * Math.PI) / 180);
   }
-
+  const finalW = drawW * zoom;
+  const finalH = drawH * zoom;
+  ctx.drawImage(img, -finalW / 2, -finalH / 2, finalW, finalH);
   ctx.restore();
 }
 
@@ -248,7 +414,16 @@ export async function renderPhotoStripToCanvas(
   canvas: HTMLCanvasElement,
   options: RenderStripOptions
 ): Promise<void> {
-  const { frame, photos, filterId, caption, showDate = true, scale = 1 } = options;
+  const {
+    frame,
+    photos,
+    filterId,
+    photoAdjustments,
+    stickerScale = 1,
+    caption,
+    showDate = true,
+    scale = 1,
+  } = options;
   const spec = LAYOUT_SPECS[frame.layout];
   const width = Math.round(spec.width * scale);
   const height = Math.round(spec.height * scale);
@@ -259,7 +434,16 @@ export async function renderPhotoStripToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  drawFramePattern(ctx, frame, width, height);
+  drawRichFrameBackground(ctx, frame, width, height);
+  drawSurfaceTexture(
+    ctx,
+    frame.texture,
+    frame.accentColor,
+    frame.textColor,
+    width,
+    height,
+    scale
+  );
 
   const filterObj = PHOTO_FILTERS.find((f) => f.id === filterId);
   const cssFilter = filterObj?.cssFilter ?? 'none';
@@ -282,20 +466,23 @@ export async function renderPhotoStripToCanvas(
       try {
         const img = await loadImage(photoSrc);
         ctx.filter = cssFilter;
-        drawCoverImage(ctx, img, x, y, w, h);
+        drawCoverImage(ctx, img, x, y, w, h, photoAdjustments?.[i]);
         ctx.filter = 'none';
       } catch {
         ctx.fillStyle = 'rgba(0, 0, 0, 0.14)';
         ctx.fillRect(x, y, w, h);
       }
     } else {
-      // Clean empty slot placeholder
-      ctx.fillStyle = 'rgba(42, 8, 16, 0.09)';
+      // Clean empty slot placeholder with subtle recessed depth
+      const slotGrad = ctx.createLinearGradient(x, y, x, y + h);
+      slotGrad.addColorStop(0, 'rgba(18, 28, 46, 0.16)');
+      slotGrad.addColorStop(1, 'rgba(18, 28, 46, 0.08)');
+      ctx.fillStyle = slotGrad;
       ctx.fillRect(x, y, w, h);
 
       ctx.fillStyle = frame.textColor;
-      ctx.globalAlpha = 0.45;
-      ctx.font = `500 ${Math.round(28 * scale)}px "Instrument Sans", sans-serif`;
+      ctx.globalAlpha = 0.42;
+      ctx.font = `500 ${Math.round(24 * scale)}px "Instrument Sans", sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(`Foto ${i + 1}`, x + w / 2, y + h / 2);
@@ -307,8 +494,8 @@ export async function renderPhotoStripToCanvas(
     ctx.save();
     drawRoundedRectPath(ctx, x, y, w, h, radius);
     ctx.strokeStyle = frame.accentColor;
-    ctx.globalAlpha = 0.25;
-    ctx.lineWidth = Math.max(1, 2 * scale);
+    ctx.globalAlpha = 0.34;
+    ctx.lineWidth = Math.max(1.2, 2.5 * scale);
     ctx.stroke();
     ctx.restore();
   }
@@ -321,10 +508,108 @@ export async function renderPhotoStripToCanvas(
     } catch {
       // Ignore overlay failure cleanly so photos remain visible
     }
+  } else {
+    drawRichFrameForeground(ctx, frame, width, height);
   }
 
-  // Footer branding / user caption + date stamp (skip if custom PNG already handles full layout unless user typed a caption)
-  const footerText = (caption && caption.trim()) || (!frame.overlayUrl ? frame.footerLabel : '');
+  // Optional stylized editorial top header lockup
+  if (frame.headerTitle && !frame.overlayUrl) {
+    const firstSlotTop = spec.slots[0]?.y ?? 0.05;
+    const headerY = Math.max(height * 0.024, (firstSlotTop * height) * 0.52);
+    ctx.save();
+    ctx.fillStyle = frame.textColor;
+    ctx.font = `800 ${Math.round(24 * scale)}px "Bricolage Grotesque", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.globalAlpha = 0.92;
+    ctx.fillText(frame.headerTitle.toUpperCase(), width / 2, headerY);
+    ctx.restore();
+  }
+
+  // Draw real illustrated transparent PNG/SVG stickers layered over the frame & slot edges
+  if (frame.stickers && frame.stickers.length > 0 && !frame.overlayUrl && stickerScale > 0) {
+    const loadedStickers = await Promise.all(
+      frame.stickers.map(async (st) => {
+        try {
+          const img = await loadImage(st.src);
+          return { st, img };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    for (const item of loadedStickers) {
+      if (!item) continue;
+      const { st, img } = item;
+      const aspect = img.naturalHeight > 0 && img.naturalWidth > 0
+        ? img.naturalHeight / img.naturalWidth
+        : 1;
+      const drawW = st.w * width * stickerScale;
+      const drawH = drawW * aspect;
+      const cx = st.x * width;
+      const cy = st.y * height;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      if (st.rotate) {
+        ctx.rotate((st.rotate * Math.PI) / 180);
+      }
+      if (st.opacity !== undefined) {
+        ctx.globalAlpha = st.opacity;
+      }
+      if (st.shadow !== false) {
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
+        ctx.shadowBlur = Math.max(4, 14 * scale);
+        ctx.shadowOffsetY = Math.max(2, 5 * scale);
+      }
+      if (st.badge) {
+        const bRadius = Math.min(drawW, drawH) * 0.14;
+        const border = Math.max(2, 5 * scale);
+        ctx.fillStyle = '#FFFFFF';
+        drawRoundedRectPath(
+          ctx,
+          -drawW / 2 - border,
+          -drawH / 2 - border,
+          drawW + border * 2,
+          drawH + border * 2,
+          bRadius + border * 0.5
+        );
+        ctx.fill();
+        ctx.shadowColor = 'transparent';
+        drawRoundedRectPath(ctx, -drawW / 2, -drawH / 2, drawW, drawH, bRadius);
+        ctx.clip();
+      }
+      if (st.invert) {
+        ctx.filter = 'invert(1) brightness(1.15)';
+      }
+      ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+      ctx.filter = 'none';
+      ctx.restore();
+    }
+  }
+
+  // Optional comic/editorial quote badge cutout between slots
+  if (frame.quoteBadge && !frame.overlayUrl) {
+    drawQuoteBadge(ctx, frame.quoteBadge, width, height, scale, false);
+  }
+
+  // Optional multiple delicate lyric/caption pills tucked on slot dividers
+  if (frame.lyricPills && frame.lyricPills.length > 0 && !frame.overlayUrl) {
+    for (const pill of frame.lyricPills) {
+      drawQuoteBadge(ctx, pill, width, height, scale, true);
+    }
+  }
+
+  // Optional mini music player widget at the bottom of the strip
+  const hasPlayerWidget = Boolean(frame.playerWidget && !frame.overlayUrl);
+  if (frame.playerWidget && !frame.overlayUrl) {
+    await drawMusicPlayerWidget(ctx, frame.playerWidget, width, height, scale);
+  }
+
+  // Footer branding / user caption + date stamp (skip default footer label when music player widget occupies bottom band)
+  const userCaption = caption && caption.trim() ? caption.trim() : '';
+  const footerText = userCaption || (!frame.overlayUrl && !hasPlayerWidget ? frame.footerLabel : '');
   const bottomY = height - Math.round(height * 0.042);
 
   if (footerText) {
@@ -333,11 +618,11 @@ export async function renderPhotoStripToCanvas(
     ctx.font = `700 ${Math.round(30 * scale)}px "Bricolage Grotesque", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(footerText, width / 2, bottomY - (showDate ? 14 * scale : 0));
+    ctx.fillText(footerText, width / 2, bottomY - (showDate && !hasPlayerWidget ? 14 * scale : 0));
     ctx.restore();
   }
 
-  if (showDate) {
+  if (showDate && !hasPlayerWidget) {
     const today = new Date();
     const formattedDate = today.toLocaleDateString('id-ID', {
       day: '2-digit',

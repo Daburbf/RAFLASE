@@ -1945,6 +1945,27 @@
   justify-content: center;
 }
 
+.camera-viewport.is-zoomable {
+  touch-action: pan-y;
+}
+
+.camera-zoom-badge {
+  position: absolute;
+  top: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.62);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  pointer-events: none;
+}
+
 .camera-video {
   width: 100%;
   height: 100%;
@@ -3227,4 +3248,363 @@
   .modal-two-col {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* Interactive Per-Slot Framing Editor */
+.slot-editor-panel {
+  margin-top: 0.9rem;
+  padding: 0.95rem 1.05rem;
+  border-radius: 14px;
+  background: #f5f8fc;
+  border: 1px solid rgba(42, 77, 136, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.slot-editor-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.slot-editor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1rem;
+}
+
+@media (max-width: 640px) {
+  .slot-editor-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.slot-slider-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  color: var(--deep-blue-dark);
+}
+
+.slot-slider-field span {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.slot-slider-field strong {
+  color: var(--deep-blue-darker);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-slider-field input[type='range'] {
+  width: 100%;
+  accent-color: var(--deep-blue);
+  cursor: pointer;
+}
+
+
+/* =========================================================================
+   Interactive Touch/Drag Strip Preview + Sleek Slot Buttons
+   ========================================================================= */
+.interactive-preview-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.preview-canvas-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.preview-touch-stage {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
+  border-radius: 10px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.preview-touch-stage.is-interactive {
+  cursor: grab;
+  touch-action: none;
+}
+
+.preview-touch-stage.is-dragging {
+  cursor: grabbing;
+}
+
+.preview-slot-focus-ring {
+  position: absolute;
+  pointer-events: none;
+  border: 2px solid rgba(42, 77, 136, 0.78);
+  border-radius: 6px;
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65);
+  transition: left 180ms ease, top 180ms ease, width 180ms ease, height 180ms ease;
+}
+
+.preview-touch-hint {
+  margin: 0;
+  font-size: 0.76rem;
+  color: var(--deep-blue-dark);
+  opacity: 0.78;
+  text-align: center;
+}
+
+/* Compact Framing Adjustment Bar right below live strip */
+.preview-adjust-bar {
+  padding: 0.75rem 0.85rem;
+  border-radius: 14px;
+  background: #f5f8fc;
+  border: 1px solid rgba(42, 77, 136, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.preview-adjust-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.preview-slot-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.preview-slot-pill {
+  min-height: 28px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 77, 136, 0.18);
+  background: #ffffff;
+  color: var(--deep-blue-dark);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease, transform 140ms ease;
+}
+
+.preview-slot-pill:hover {
+  border-color: var(--deep-blue);
+}
+
+.preview-slot-pill.active {
+  background: var(--deep-blue);
+  border-color: var(--deep-blue);
+  color: #ffffff;
+}
+
+.preview-reset-pill {
+  min-height: 28px;
+  padding: 0.2rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 77, 136, 0.2);
+  background: transparent;
+  color: var(--deep-blue);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.preview-reset-pill:hover {
+  background: rgba(42, 77, 136, 0.08);
+}
+
+.preview-adjust-sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.studio-range-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.studio-range-label {
+  width: 68px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--deep-blue-dark);
+}
+
+.studio-range-val {
+  width: 38px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--deep-blue-darker);
+  font-variant-numeric: tabular-nums;
+}
+
+.range-step-btn {
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 77, 136, 0.2);
+  background: #ffffff;
+  color: var(--deep-blue-darker);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, transform 120ms ease;
+}
+
+.range-step-btn:hover {
+  border-color: var(--deep-blue);
+  background: #eef4fc;
+}
+
+.range-step-btn:active {
+  transform: scale(0.92);
+}
+
+/* Custom Hairline Minimal Range Slider */
+.studio-range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(42, 77, 136, 0.2);
+  outline: none;
+  cursor: pointer;
+}
+
+.studio-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--deep-blue);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 22, 51, 0.28);
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms ease;
+}
+
+.studio-range::-webkit-slider-thumb:hover {
+  transform: scale(1.16);
+  background: var(--deep-blue-darker);
+}
+
+.studio-range::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--deep-blue);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 2px 6px rgba(11, 22, 51, 0.28);
+}
+
+/* Refined Sleek Single-Line Slot Action Buttons */
+.slot-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.slot-mini-btn {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0.32rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(42, 77, 136, 0.18);
+  background: #ffffff;
+  color: var(--deep-blue-darker);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 160ms ease;
+}
+
+.slot-mini-btn.is-capture:hover:not(:disabled) {
+  background: var(--deep-blue);
+  border-color: var(--deep-blue);
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -6px rgba(42, 77, 136, 0.45);
+}
+
+.slot-mini-btn.is-retake {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--deep-blue);
+}
+
+.slot-mini-btn.is-retake:hover:not(:disabled) {
+  background: transparent;
+  color: var(--deep-blue-darker);
+  transform: scale(1.1);
+}
+
+.slot-mini-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.slot-icon-danger {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  color: #b43042;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 150ms ease, transform 140ms ease;
+}
+
+.slot-icon-danger:hover {
+  background: transparent;
+  color: #8f1d2c;
+  transform: scale(1.1);
+}
+
+.slot-icon-danger:active {
+  transform: scale(0.92);
 }

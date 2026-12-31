@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 340">
+  <defs>
+    <linearGradient id="cloak" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E4B35"/>
+      <stop offset="55%" stop-color="#0E271C"/>
+      <stop offset="100%" stop-color="#050D09"/>
+    </linearGradient>
+    <linearGradient id="cloakRim" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#38D39F"/>
+      <stop offset="50%" stop-color="#1B5E42"/>
+      <stop offset="100%" stop-color="#091C14"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0.1" y1="0" x2="0.9" y2="1">
+      <stop offset="0%" stop-color="#E2ECE8"/>
+      <stop offset="35%" stop-color="#8B9D96"/>
+      <stop offset="72%" stop-color="#3F4D48"/>
+      <stop offset="100%" stop-color="#1B2421"/>
+    </linearGradient>
+    <radialGradient id="eyeGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#C8FFE8"/>
+      <stop offset="45%" stop-color="#2AF598"/>
+      <stop offset="100%" stop-color="#2AF598" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <!-- Hood & Shoulders Cloak -->
+  <path d="M22 332 C28 242 62 198 86 178 C66 132 76 58 134 24 C162 8 198 12 224 34 C264 68 272 132 252 180 C278 202 298 252 304 332 Z" fill="url(#cloak)" stroke="url(#cloakRim)" stroke-width="4"/>
+  <!-- Deep Hood Interior Shadow -->
+  <path d="M104 184 C88 134 98 68 148 44 C178 30 212 44 230 82 C244 114 238 154 220 186 Z" fill="#040A07"/>
+  <!-- Armored Shoulder Plates -->
+  <path d="M40 332 C48 274 78 244 122 232 L114 332 Z" fill="url(#steel)" opacity="0.9"/>
+  <path d="M286 332 C278 274 248 244 204 232 L212 332 Z" fill="url(#steel)" opacity="0.9"/>
+  <!-- Emerald Cloak Clasp -->
+  <circle cx="108" cy="248" r="14" fill="#183D2D" stroke="#64F0BA" stroke-width="2.5"/>
+  <circle cx="218" cy="248" r="14" fill="#183D2D" stroke="#64F0BA" stroke-width="2.5"/>
+  <!-- Brushed Steel Mask -->
+  <path d="M114 96 C116 68 138 54 164 54 C190 54 212 68 214 96 L208 168 C204 198 184 218 164 222 C144 218 124 198 120 168 Z" fill="url(#steel)" stroke="#232E2A" stroke-width="3"/>
+  <!-- Mask Brow Ridge -->
+  <path d="M117 104 L164 118 L211 104 L208 118 L164 130 L120 118 Z" fill="#2A3531"/>
+  <!-- Glowing Emerald Eyes -->
+  <ellipse cx="141" cy="128" rx="18" ry="11" fill="url(#eyeGlow)" filter="url(#glow)"/>
+  <ellipse cx="187" cy="128" rx="18" ry="11" fill="url(#eyeGlow)" filter="url(#glow)"/>
+  <path d="M128 126 L152 130 L148 134 L130 132 Z" fill="#D8FFF0"/>
+  <path d="M200 126 L176 130 L180 134 L198 132 Z" fill="#D8FFF0"/>
+  <!-- Mask Cheek & Jaw Vent Slits -->
+  <path d="M132 166 L196 166 L190 198 C176 206 152 206 138 198 Z" fill="#222C28" stroke="#63746D" stroke-width="2"/>
+  <g stroke="#0A0F0D" stroke-width="3.2" stroke-linecap="round">
+    <line x1="146" y1="173" x2="146" y2="195"/>
+    <line x1="158" y1="172" x2="158" y2="198"/>
+    <line x1="170" y1="172" x2="170" y2="198"/>
+    <line x1="182" y1="173" x2="182" y2="195"/>
+  </g>
+  <!-- Metallic Rivets -->
+  <g fill="#D0DDD7">
+    <circle cx="128" cy="92" r="2.8"/><circle cx="200" cy="92" r="2.8"/>
+    <circle cx="126" cy="156" r="2.8"/><circle cx="202" cy="156" r="2.8"/>
+  </g>
+</svg>

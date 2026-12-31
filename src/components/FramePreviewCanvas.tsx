@@ -1,12 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { LAYOUT_SPECS } from '../data/frames';
-import type { FrameTemplate, PhotoFilterId } from '../types/booth';
+import type { FrameTemplate, PhotoAdjustment, PhotoFilterId } from '../types/booth';
 import { renderPhotoStripToCanvas } from '../utils/canvasRenderer';
 
 interface FramePreviewCanvasProps {
   frame: FrameTemplate;
   photos?: Array<string | null>;
   filterId?: PhotoFilterId;
+  photoAdjustments?: Array<PhotoAdjustment | undefined>;
+  stickerScale?: number;
   caption?: string;
   showDate?: boolean;
   scale?: number;
@@ -18,6 +20,8 @@ export function FramePreviewCanvas({
   frame,
   photos = [],
   filterId = 'none',
+  photoAdjustments,
+  stickerScale = 1,
   caption,
   showDate = true,
   scale = 0.25,
@@ -36,6 +40,8 @@ export function FramePreviewCanvas({
       frame,
       photos,
       filterId,
+      photoAdjustments,
+      stickerScale,
       caption,
       showDate,
       scale,
@@ -48,7 +54,7 @@ export function FramePreviewCanvas({
     return () => {
       cancelled = true;
     };
-  }, [frame, photos, filterId, caption, showDate, scale]);
+  }, [frame, photos, filterId, photoAdjustments, stickerScale, caption, showDate, scale]);
 
   return (
     <canvas

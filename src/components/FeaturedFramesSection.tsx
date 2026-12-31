@@ -1,31 +1,19 @@
-import { GENRE_LABELS, GENRE_ORDER } from '../data/frames';
+import { GENRE_LABELS, LAYOUT_SPECS } from '../data/frames';
 import type { FrameGenre, FrameTemplate } from '../types/booth';
 import { FramePreviewCanvas } from './FramePreviewCanvas';
 
 interface FeaturedFramesSectionProps {
   frames: FrameTemplate[];
+  onSelectFrame: (frame: FrameTemplate) => void;
   onOpenCatalog: (initialGenre?: 'all' | FrameGenre) => void;
 }
 
-const GENRE_DESCRIPTIONS: Record<FrameGenre, string> = {
-  anime: 'Garis panel komik tegas dan nuansa adegan anime.',
-  playful: 'Corak warna ringan dan ceria untuk foto bareng teman.',
-  'music-band': 'Gaya poster konser indie, piringan hitam, dan album musik.',
-  fun: 'Pola papan catur klasik bergaya photobooth jalanan.',
-  retro: 'Bingkai rol film 35mm dan lembar cetak analog.',
-  vintage: 'Nuansa kartu pos lama dengan tepian perangko klasik.',
-  cute: 'Aksen lembut dan ornamen tepi melengkung manis.',
-  animals: 'Tema hewan lucu dan corak alam yang hangat.',
-  art: 'Nuansa lukisan, kanvas galeri, dan pameran seni.',
-  movie: 'Gaya tiket bioskop, rol film, dan potongan layar lebar.',
-  minimal: 'Garis tepi bersih dengan fokus penuh pada potret.',
-};
-
 export function FeaturedFramesSection({
   frames,
+  onSelectFrame,
   onOpenCatalog,
 }: FeaturedFramesSectionProps) {
-  const genres = GENRE_ORDER.filter((g): g is FrameGenre => g !== 'all');
+  const popularFrames = frames.filter((f) => f.isFeatured).slice(0, 6);
 
   return (
     <section
@@ -37,10 +25,10 @@ export function FeaturedFramesSection({
         <div className="section-header">
           <div>
             <h2 id="genres-heading" className="section-title">
-              Frame
+              Frame Populer
             </h2>
             <p className="section-desc">
-              Pilih kategori frame yang sesuai dengan suasana foto Anda untuk membuka katalog lengkap.
+              Pilihan frame paling populer yang siap langsung dipakai untuk sesi fotomu.
             </p>
           </div>
           <button
@@ -72,39 +60,27 @@ export function FeaturedFramesSection({
         </div>
 
         <div className="genre-portrait-grid">
-          {genres.map((genre) => {
-            const genreFrames = frames.filter((f) => f.genre === genre).slice(0, 3);
-            if (genreFrames.length === 0) return null;
-
-            // Put wider multi-column layouts in the center when available so the fan looks balanced
-            const ordered = [...genreFrames].sort((a, b) => {
-              const rank = (layout: FrameTemplate['layout']) =>
-                layout === 'grid-2x2' || layout === 'grid-5' || layout === 'grid-6'
-                  ? 1
-                  : layout === 'strip-4' || layout === 'strip-2'
-                    ? 0
-                    : 2;
-              return rank(a.layout) - rank(b.layout);
-            });
+          {popularFrames.map((frame) => {
+            const layoutSpec = LAYOUT_SPECS[frame.layout];
 
             return (
               <button
-                key={genre}
+                key={frame.id}
                 type="button"
                 className="genre-showcase-card"
-                onClick={() => onOpenCatalog(genre)}
+                onClick={() => onSelectFrame(frame)}
               >
                 <div className="genre-fan-backdrop">
-                  {ordered.map((frame, idx) => (
+                  {[0, 1, 2].map((idx) => (
                     <div
-                      key={frame.id}
+                      key={`${frame.id}-${idx}`}
                       className={`genre-fan-item genre-fan-pos-${idx}`}
                     >
                       <FramePreviewCanvas
                         frame={frame}
                         scale={0.18}
                         showDate={false}
-                        ariaLabel={`Contoh frame ${frame.name}`}
+                        ariaLabel={`Pratinjau frame ${frame.name}`}
                       />
                     </div>
                   ))}
@@ -112,10 +88,12 @@ export function FeaturedFramesSection({
 
                 <div className="genre-showcase-footer">
                   <div className="genre-showcase-text">
-                    <strong className="genre-showcase-title">{GENRE_LABELS[genre]}</strong>
-                    <span className="genre-showcase-desc">{GENRE_DESCRIPTIONS[genre]}</span>
+                    <strong className="genre-showcase-title">{frame.name}</strong>
+                    <span className="genre-showcase-desc">
+                      {GENRE_LABELS[frame.genre]} • {layoutSpec.shortLabel} ({layoutSpec.shotCount} Slot)
+                    </span>
                   </div>
-                  <span className="genre-showcase-cta">Lihat Frame</span>
+                  <span className="genre-showcase-cta">Pakai Frame</span>
                 </div>
               </button>
             );

@@ -2,13 +2,13 @@ import type { FaceLandmarker } from '@mediapipe/tasks-vision';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CAMERA_EFFECTS } from '../data/effects';
 import { GENRE_LABELS, LAYOUT_SPECS, PHOTO_FILTERS } from '../data/frames';
-import type { CameraEffectId, FrameTemplate, PhotoFilterId } from '../types/booth';
+import type { CameraEffectId, FrameTemplate, PhotoAdjustment, PhotoFilterId } from '../types/booth';
 import { downloadPhotoStrip } from '../utils/canvasRenderer';
 import { drawCameraEffect } from '../utils/effectRenderer';
 import { detectTrackedFaces, getFaceLandmarker } from '../utils/faceTracker';
 import { CameraEffectTray } from './CameraEffectTray';
 import { CustomSelect } from './CustomSelect';
-import { FramePreviewCanvas } from './FramePreviewCanvas';
+import { InteractiveStripPreview } from './InteractiveStripPreview';
 import { SlidingTabs } from './SlidingTabs';
 
 interface PhotoboothStudioProps {
@@ -23,10 +23,185 @@ type CameraState = 'idle' | 'loading' | 'active' | 'error';
 
 interface ExtendedTrackCapabilities extends MediaTrackCapabilities {
   torch?: boolean;
+  zoom?: { min: number; max: number; step: number };
 }
 
 interface ExtendedTrackConstraintSet extends MediaTrackConstraintSet {
   torch?: boolean;
+  zoom?: number;
+}
+
+interface ExtendedTrackSettings extends MediaTrackSettings {
+  zoom?: number;
+}
+
+interface CameraLensOption {
+  id: string;
+  label: string;
+  kind: 'zoom' | 'device';
+  zoomValue?: number;
+  deviceId?: string;
+}
+
+const DEFAULT_ADJUSTMENT: PhotoAdjustment = {
+  zoom: 1,
+  offsetX: 0,
+  offsetY: 0,
+  rotate: 0,
+};
+
+const DEFAULT_LENS_OPTIONS: CameraLensOption[] = [
+  { id: 'zoom-1', label: '1x', kind: 'zoom', zoomValue: 1 },
+];
+
+function formatZoomLabel(value: number): string {
+  const rounded = Math.round(value * 10) / 10;
+  return `${Number.isInteger(rounded) ? rounded.toFixed(0) : rounded.toFixed(1)}x`;
+}
+
+function buildZoomStops(min: number, max: number): number[] {
+  const stops: number[] = [];
+  const pushUnique = (val: number) => {
+    const clamped = Math.max(min, Math.min(max, val));
+    const lbl = formatZoomLabel(clamped);
+    if (!stops.some((existing) => formatZoomLabel(existing) === lbl)) {
+      stops.push(clamped);
+    }
+  };
+
+  if (min <= 0.85) {
+    pushUnique(min);
+  }
+  if (min <= 1.05 && max >= 0.95) {
+    pushUnique(1);
+  } else {
+    pushUnique(min);
+  }
+
+  for (const standard of [1.5, 2, 3, 5, 10]) {
+    if (standard <= max + 0.05 && standard >= min - 0.05) {
+      pushUnique(standard);
+    }
+  }
+
+  const highest = stops[stops.length - 1] ?? min;
+  if (max - highest >= 0.4 && stops.length < 6) {
+    pushUnique(max);
+  }
+
+  return stops.sort((a, b) => a - b);
+}
+
+function classifyDeviceFacing(label: string): 'user' | 'environment' | 'unknown' {
+  if (/back|rear|environment|belakang/i.test(label)) return 'environment';
+  if (/front|user|facetime|selfie|truedepth|depan/i.test(label)) return 'user';
+  return 'unknown';
+}
+
+function getPhysicalLensMeta(label: string, fallbackIndex: number): { label: string; order: number } {
+  if (/ultra\s*wide|0\.5|0\.6|super\s*wide/i.test(label)) return { label: '0.5x', order: 0 };
+  if (/wide|main|normal|standard|default/i.test(label) && !/ultra/i.test(label)) {
+    return { label: '1x', order: 1 };
+  }
+  if (/tele|periscope|zoom/i.test(label)) return { label: '2x', order: 2 };
+  if (/macro/i.test(label)) return { label: 'Macro', order: 3 };
+  return {
+    label: fallbackIndex === 0 ? '1x' : `Lensa ${fallbackIndex + 1}`,
+    order: 1 + fallbackIndex,
+  };
+}
+
+function buildLensOptionsForCamera(params: {
+  videoInputs: MediaDeviceInfo[];
+  activeDeviceId?: string;
+  requestedFacing: 'user' | 'environment';
+  hwZoomRange: { min: number; max: number } | null;
+  currentZoom?: number;
+}): { options: CameraLensOption[]; activeId: string } {
+  const { videoInputs, activeDeviceId, requestedFacing, hwZoomRange, currentZoom } = params;
+  const sameSideDevices = videoInputs.filter(
+    (d) => d.deviceId && classifyDeviceFacing(d.label) === requestedFacing
+  );
+
+  if (hwZoomRange && hwZoomRange.max > hwZoomRange.min + 0.05) {
+    const stops = buildZoomStops(hwZoomRange.min, hwZoomRange.max);
+    const options: CameraLensOption[] = stops.map((z) => ({
+      id: `zoom-${formatZoomLabel(z)}`,
+      label: formatZoomLabel(z),
+      kind: 'zoom',
+      zoomValue: z,
+      deviceId: activeDeviceId,
+    }));
+
+    // If main camera zoom starts at 1x but device exposes a separate ultrawide physical lens
+    if (hwZoomRange.min >= 0.95) {
+      const ultraWide = sameSideDevices.find(
+        (d) => d.deviceId !== activeDeviceId && /ultra\s*wide|0\.5|0\.6|super\s*wide/i.test(d.label)
+      );
+      if (ultraWide) {
+        options.unshift({
+          id: `device-${ultraWide.deviceId}`,
+          label: '0.5x',
+          kind: 'device',
+          deviceId: ultraWide.deviceId,
+        });
+      }
+    }
+
+    const targetZoom = typeof currentZoom === 'number' ? currentZoom : 1;
+    let closest = options.find((o) => o.kind === 'zoom') ?? options[0];
+    let bestDiff = Infinity;
+    for (const opt of options) {
+      if (opt.kind === 'zoom' && opt.zoomValue !== undefined) {
+        const diff = Math.abs(opt.zoomValue - targetZoom);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          closest = opt;
+        }
+      }
+    }
+
+    return { options, activeId: closest.id };
+  }
+
+  if (sameSideDevices.length > 1) {
+    const usedLabels = new Set<string>();
+    const mapped = sameSideDevices.slice(0, 4).map((d, idx) => {
+      const meta = getPhysicalLensMeta(d.label, idx);
+      let finalLabel = meta.label;
+      if (usedLabels.has(finalLabel)) {
+        finalLabel = `Lensa ${idx + 1}`;
+      }
+      usedLabels.add(finalLabel);
+      return {
+        option: {
+          id: `device-${d.deviceId}`,
+          label: finalLabel,
+          kind: 'device' as const,
+          deviceId: d.deviceId,
+        },
+        order: meta.order,
+      };
+    });
+
+    mapped.sort((a, b) => a.order - b.order);
+    const options = mapped.map((m) => m.option);
+    const activeMatch = options.find((o) => o.deviceId === activeDeviceId) ?? options[0];
+    return { options, activeId: activeMatch.id };
+  }
+
+  return {
+    options: [
+      {
+        id: 'zoom-1',
+        label: '1x',
+        kind: 'zoom',
+        zoomValue: 1,
+        deviceId: activeDeviceId,
+      },
+    ],
+    activeId: 'zoom-1',
+  };
 }
 
 const TIMER_OPTIONS = [
@@ -52,6 +227,11 @@ export function PhotoboothStudio({
   const [hasMultipleCameras, setHasMultipleCameras] = useState(false);
   const [isMirrored, setIsMirrored] = useState(true);
   const [isFlippedVertical, setIsFlippedVertical] = useState(false);
+  const [lensOptions, setLensOptions] = useState<CameraLensOption[]>(DEFAULT_LENS_OPTIONS);
+  const [activeLensId, setActiveLensId] = useState<string>(DEFAULT_LENS_OPTIONS[0].id);
+  const [hwZoomRange, setHwZoomRange] = useState<{ min: number; max: number } | null>(null);
+  const [liveZoom, setLiveZoom] = useState<number>(1);
+  const [showZoomBadge, setShowZoomBadge] = useState<boolean>(false);
 
   // Hardware LED torch support + Screen flash option
   const [torchSupported, setTorchSupported] = useState(false);
@@ -60,6 +240,9 @@ export function PhotoboothStudio({
   const [screenFlashBurst, setScreenFlashBurst] = useState(false);
 
   const [photos, setPhotos] = useState<Array<string | null>>(() => Array(shotCount).fill(null));
+  const [photoAdjustments, setPhotoAdjustments] = useState<PhotoAdjustment[]>(() =>
+    Array.from({ length: shotCount }, () => ({ ...DEFAULT_ADJUSTMENT }))
+  );
   const [activeSlot, setActiveSlot] = useState<number>(0);
   const [filterId, setFilterId] = useState<PhotoFilterId>('none');
   const [effectId, setEffectId] = useState<CameraEffectId>('none');
@@ -80,6 +263,13 @@ export function PhotoboothStudio({
   const effectOverlayRef = useRef<HTMLCanvasElement | null>(null);
   const landmarkerRef = useRef<FaceLandmarker | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const activeDeviceIdRef = useRef<string | undefined>(undefined);
+  const liveZoomRef = useRef<number>(1);
+  const cameraPointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{ dist: number; startZoom: number } | null>(null);
+  const isApplyingZoomRef = useRef<boolean>(false);
+  const pendingZoomRef = useRef<number | null>(null);
+  const zoomBadgeTimerRef = useRef<number | null>(null);
   const cancelCaptureRef = useRef(false);
   const slotFileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingUploadSlotRef = useRef<number>(0);
@@ -92,6 +282,9 @@ export function PhotoboothStudio({
       }
       return next;
     });
+    setPhotoAdjustments((prev) =>
+      Array.from({ length: shotCount }, (_, i) => prev[i] ?? { ...DEFAULT_ADJUSTMENT })
+    );
     setActiveSlot((prev) => Math.min(prev, shotCount - 1));
   }, [shotCount]);
 
@@ -109,7 +302,15 @@ export function PhotoboothStudio({
   }, []);
 
   const startCamera = useCallback(
-    async (requestedFacing: 'user' | 'environment' = facingMode) => {
+    async (
+      requestedFacing: 'user' | 'environment' = facingMode,
+      options?: {
+        deviceId?: string;
+        targetZoom?: number;
+        preserveLenses?: boolean;
+        targetLensId?: string;
+      }
+    ) => {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         setCameraState('error');
         setCameraError(
@@ -123,36 +324,101 @@ export function PhotoboothStudio({
       setCameraError(null);
 
       try {
+        const videoConstraints: MediaTrackConstraints = options?.deviceId
+          ? {
+              deviceId: { exact: options.deviceId },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            }
+          : {
+              facingMode: requestedFacing,
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+            };
+
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: {
-            facingMode: requestedFacing,
-            width: { ideal: 1280 },
-            height: { ideal: 960 },
-          },
+          video: videoConstraints,
           audio: false,
         });
         streamRef.current = stream;
 
-        // Detect hardware LED flash (torch) capability on active camera track
+        // Detect hardware LED flash (torch) and hardware zoom capability on active camera track
         const videoTrack = stream.getVideoTracks()[0];
+        const trackSettings = (
+          videoTrack && typeof videoTrack.getSettings === 'function'
+            ? videoTrack.getSettings()
+            : {}
+        ) as ExtendedTrackSettings;
+        activeDeviceIdRef.current = trackSettings.deviceId;
+
+        let detectedZoomRange: { min: number; max: number } | null = null;
         if (videoTrack && typeof videoTrack.getCapabilities === 'function') {
           const capabilities = videoTrack.getCapabilities() as ExtendedTrackCapabilities;
           setTorchSupported(Boolean(capabilities.torch));
+          if (capabilities.zoom && typeof capabilities.zoom.min === 'number') {
+            detectedZoomRange = { min: capabilities.zoom.min, max: capabilities.zoom.max };
+            setHwZoomRange(detectedZoomRange);
+          } else {
+            setHwZoomRange(null);
+          }
         } else {
           setTorchSupported(false);
+          setHwZoomRange(null);
         }
         setTorchEnabled(false);
 
-        // Detect if device has more than one camera (e.g. phone front + rear)
+        // Apply requested hardware zoom if switching back to a zoom-capable lens
+        if (
+          videoTrack &&
+          detectedZoomRange &&
+          typeof options?.targetZoom === 'number'
+        ) {
+          const clamped = Math.max(
+            detectedZoomRange.min,
+            Math.min(detectedZoomRange.max, options.targetZoom)
+          );
+          try {
+            const constraint: ExtendedTrackConstraintSet = { zoom: clamped };
+            await videoTrack.applyConstraints({ advanced: [constraint] });
+          } catch {
+            // Ignore if device rejects immediate zoom constraint
+          }
+        }
+
+        // Detect available cameras & native lenses on this device
+        let videoInputs: MediaDeviceInfo[] = [];
         if (typeof navigator.mediaDevices.enumerateDevices === 'function') {
           try {
             const devices = await navigator.mediaDevices.enumerateDevices();
-            const videoInputs = devices.filter((d) => d.kind === 'videoinput');
+            videoInputs = devices.filter((d) => d.kind === 'videoinput');
             setHasMultipleCameras(videoInputs.length > 1);
           } catch {
             setHasMultipleCameras(false);
           }
         }
+
+        if (options?.preserveLenses && options.targetLensId) {
+          setActiveLensId(options.targetLensId);
+        } else {
+          const detected = buildLensOptionsForCamera({
+            videoInputs,
+            activeDeviceId: trackSettings.deviceId,
+            requestedFacing,
+            hwZoomRange: detectedZoomRange,
+            currentZoom: options?.targetZoom ?? trackSettings.zoom,
+          });
+          setLensOptions(detected.options);
+          setActiveLensId(detected.activeId);
+        }
+
+        const initialZoom =
+          typeof options?.targetZoom === 'number'
+            ? options.targetZoom
+            : typeof trackSettings.zoom === 'number'
+              ? trackSettings.zoom
+              : 1;
+        liveZoomRef.current = initialZoom;
+        setLiveZoom(initialZoom);
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
@@ -170,6 +436,140 @@ export function PhotoboothStudio({
     },
     [facingMode, stopCamera]
   );
+
+  const flashZoomBadge = useCallback(() => {
+    setShowZoomBadge(true);
+    if (zoomBadgeTimerRef.current !== null) {
+      window.clearTimeout(zoomBadgeTimerRef.current);
+    }
+    zoomBadgeTimerRef.current = window.setTimeout(() => {
+      setShowZoomBadge(false);
+    }, 1100);
+  }, []);
+
+  const applyHardwareZoom = useCallback(
+    async (rawZoom: number) => {
+      if (!streamRef.current || !hwZoomRange) return;
+      const clamped = Math.max(hwZoomRange.min, Math.min(hwZoomRange.max, rawZoom));
+      const rounded = Math.round(clamped * 20) / 20;
+      liveZoomRef.current = rounded;
+      setLiveZoom(rounded);
+      flashZoomBadge();
+
+      // Sync active lens pill to the closest zoom stop
+      let closestId: string | null = null;
+      let bestDiff = Infinity;
+      for (const opt of lensOptions) {
+        if (opt.kind === 'zoom' && opt.zoomValue !== undefined) {
+          const diff = Math.abs(opt.zoomValue - rounded);
+          if (diff < bestDiff) {
+            bestDiff = diff;
+            closestId = opt.id;
+          }
+        }
+      }
+      if (closestId) {
+        setActiveLensId(closestId);
+      }
+
+      if (isApplyingZoomRef.current) {
+        pendingZoomRef.current = rounded;
+        return;
+      }
+
+      const videoTrack = streamRef.current.getVideoTracks()[0];
+      if (!videoTrack) return;
+
+      isApplyingZoomRef.current = true;
+      try {
+        const constraint: ExtendedTrackConstraintSet = { zoom: rounded };
+        await videoTrack.applyConstraints({ advanced: [constraint] });
+      } catch {
+        // Ignore if track rejects zoom constraint
+      } finally {
+        isApplyingZoomRef.current = false;
+        const nextPending = pendingZoomRef.current;
+        if (nextPending !== null && Math.abs(nextPending - rounded) >= 0.02) {
+          pendingZoomRef.current = null;
+          void applyHardwareZoom(nextPending);
+        } else {
+          pendingZoomRef.current = null;
+        }
+      }
+    },
+    [flashZoomBadge, hwZoomRange, lensOptions]
+  );
+
+  const handleCameraPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (cameraState !== 'active' || !hwZoomRange || hwZoomRange.max <= hwZoomRange.min + 0.05) {
+      return;
+    }
+    cameraPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (cameraPointersRef.current.size === 2) {
+      const pts = Array.from(cameraPointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartRef.current = { dist: Math.max(10, dist), startZoom: liveZoomRef.current };
+    }
+  };
+
+  const handleCameraPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!cameraPointersRef.current.has(e.pointerId)) return;
+    cameraPointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (cameraPointersRef.current.size >= 2 && pinchStartRef.current && hwZoomRange) {
+      const pts = Array.from(cameraPointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (dist > 10) {
+        const ratio = dist / pinchStartRef.current.dist;
+        const nextZoom = pinchStartRef.current.startZoom * ratio;
+        void applyHardwareZoom(nextZoom);
+      }
+    }
+  };
+
+  const handleCameraPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    cameraPointersRef.current.delete(e.pointerId);
+    if (cameraPointersRef.current.size < 2) {
+      pinchStartRef.current = null;
+    }
+  };
+
+  const handleSelectLens = async (lensId: string) => {
+    const selected = lensOptions.find((opt) => opt.id === lensId);
+    if (!selected) return;
+
+    // Switching to a different physical lens device
+    if (selected.deviceId && selected.deviceId !== activeDeviceIdRef.current) {
+      await startCamera(facingMode, {
+        deviceId: selected.deviceId,
+        targetZoom: selected.zoomValue,
+        preserveLenses: true,
+        targetLensId: selected.id,
+      });
+      return;
+    }
+
+    // Applying hardware optical/digital zoom on current camera track
+    setActiveLensId(selected.id);
+    if (selected.kind !== 'zoom' || selected.zoomValue === undefined) return;
+    await applyHardwareZoom(selected.zoomValue);
+  };
+
+  const updateSlotAdjustment = (index: number, patch: Partial<PhotoAdjustment>) => {
+    setPhotoAdjustments((prev) => {
+      const next = [...prev];
+      const current = next[index] ?? { ...DEFAULT_ADJUSTMENT };
+      next[index] = { ...current, ...patch };
+      return next;
+    });
+  };
+
+  const resetSlotAdjustment = (index: number) => {
+    setPhotoAdjustments((prev) => {
+      const next = [...prev];
+      next[index] = { ...DEFAULT_ADJUSTMENT };
+      return next;
+    });
+  };
 
   const toggleHardwareTorch = async () => {
     if (!streamRef.current || !torchSupported) return;
@@ -373,6 +773,12 @@ export function PhotoboothStudio({
           next[targetIndex] = dataUrl;
           return next;
         });
+        updateSlotAdjustment(targetIndex, {
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+          rotate: 0,
+        });
         setActiveSlot((prev) => (prev + 1 < shotCount ? prev + 1 : prev));
       }
     }
@@ -408,6 +814,12 @@ export function PhotoboothStudio({
           const next = [...prev];
           next[slotIndex] = dataUrl;
           return next;
+        });
+        updateSlotAdjustment(slotIndex, {
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+          rotate: 0,
         });
       }
       await new Promise((resolve) => window.setTimeout(resolve, 450));
@@ -489,11 +901,13 @@ export function PhotoboothStudio({
       next[index] = null;
       return next;
     });
+    resetSlotAdjustment(index);
     setActiveSlot(index);
   };
 
   const handleResetAll = () => {
     setPhotos(Array(shotCount).fill(null));
+    setPhotoAdjustments(Array.from({ length: shotCount }, () => ({ ...DEFAULT_ADJUSTMENT })));
     setActiveSlot(0);
     setStatusMessage(null);
   };
@@ -508,6 +922,8 @@ export function PhotoboothStudio({
           frame: selectedFrame,
           photos,
           filterId,
+          photoAdjustments,
+          stickerScale: 1,
           caption,
           showDate,
         },
@@ -563,7 +979,18 @@ export function PhotoboothStudio({
 
             {mode === 'camera' ? (
               <>
-                <div className="camera-viewport">
+                <div
+                  className={`camera-viewport ${cameraState === 'active' && hwZoomRange && hwZoomRange.max > hwZoomRange.min + 0.05 ? 'is-zoomable' : ''}`}
+                  onPointerDown={handleCameraPointerDown}
+                  onPointerMove={handleCameraPointerMove}
+                  onPointerUp={handleCameraPointerUp}
+                  onPointerCancel={handleCameraPointerUp}
+                >
+                  {cameraState === 'active' && showZoomBadge && (
+                    <div className="camera-zoom-badge" aria-live="polite">
+                      {formatZoomLabel(liveZoom)}
+                    </div>
+                  )}
                   <video
                     ref={videoRef}
                     playsInline
@@ -571,6 +998,7 @@ export function PhotoboothStudio({
                     className="camera-video"
                     style={{
                       filter: activeFilter.cssFilter,
+                      objectFit: 'cover',
                       transform: `scale(${isMirrored ? -1 : 1}, ${isFlippedVertical ? -1 : 1})`,
                       display: cameraState === 'active' ? 'block' : 'none',
                     }}
@@ -665,6 +1093,19 @@ export function PhotoboothStudio({
                         label: opt.label,
                       }))}
                       onChange={(val) => setTimerSeconds(Number(val))}
+                    />
+
+                    <SlidingTabs
+                      ariaLabel="Pilih lensa kamera"
+                      variant="compact-blue"
+                      prefixLabel="Lensa"
+                      value={activeLensId}
+                      disabled={cameraState !== 'active' || isCapturingSequence || lensOptions.length <= 1}
+                      options={lensOptions.map((opt) => ({
+                        value: opt.id,
+                        label: opt.label,
+                      }))}
+                      onChange={(val) => void handleSelectLens(val)}
                     />
 
                     <div className="studio-toggle-row">
@@ -852,6 +1293,13 @@ export function PhotoboothStudio({
                   <div
                     key={index}
                     className={`slot-tile ${activeSlot === index ? 'active-target' : ''}`}
+                    onClick={() => {
+                      setActiveSlot(index);
+                      if (!photo && mode === 'upload') {
+                        pendingUploadSlotRef.current = index;
+                        slotFileInputRef.current?.click();
+                      }
+                    }}
                   >
                     <div className="slot-thumb">
                       {photo ? (
@@ -864,33 +1312,68 @@ export function PhotoboothStudio({
                         <span>Slot {index + 1}</span>
                       )}
                     </div>
-                    <div className="slot-actions">
-                      <button
-                        type="button"
-                        className="slot-mini-btn"
-                        disabled={mode === 'camera' && (cameraState !== 'active' || isCapturingSequence)}
-                        onClick={() => {
-                          setActiveSlot(index);
-                          if (mode === 'upload') {
-                            pendingUploadSlotRef.current = index;
-                            slotFileInputRef.current?.click();
-                          } else {
-                            void handleCaptureSlot(index);
-                          }
-                        }}
-                      >
-                        {photo ? (mode === 'upload' ? 'Ganti' : 'Foto Ulang') : mode === 'upload' ? 'Pilih' : 'Foto'}
-                      </button>
-                      {photo && (
+                    {photo && (
+                      <div className="slot-actions">
                         <button
                           type="button"
-                          className="slot-mini-btn slot-mini-danger"
-                          onClick={() => handleClearSlot(index)}
+                          className="slot-mini-btn is-retake"
+                          disabled={mode === 'camera' && (cameraState !== 'active' || isCapturingSequence)}
+                          aria-label={
+                            mode === 'upload'
+                              ? `Ganti foto slot ${index + 1}`
+                              : `Ulang foto slot ${index + 1}`
+                          }
+                          title={
+                            mode === 'upload'
+                              ? `Ganti foto slot ${index + 1}`
+                              : `Ulang foto slot ${index + 1}`
+                          }
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setActiveSlot(index);
+                            if (mode === 'upload') {
+                              pendingUploadSlotRef.current = index;
+                              slotFileInputRef.current?.click();
+                            } else {
+                              handleClearSlot(index);
+                              void handleCaptureSlot(index);
+                            }
+                          }}
                         >
-                          Hapus
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path
+                              d="M4 12A8 8 0 0 1 18.2 7M20 4V8.5H15.5M20 12A8 8 0 0 1 5.8 17M4 20V15.5H8.5"
+                              stroke="currentColor"
+                              strokeWidth="2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
                         </button>
-                      )}
-                    </div>
+                        <button
+                          type="button"
+                          className="slot-icon-danger"
+                          aria-label={`Hapus foto slot ${index + 1}`}
+                          title={`Hapus foto slot ${index + 1}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            handleClearSlot(index);
+                          }}
+                        >
+                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <path
+                              d="M5 7H19M9 7V5.5C9 4.7 9.7 4 10.5 4H13.5C14.3 4 15 4.7 15 5.5V7M8 7L8.6 18.5C8.7 19.4 9.4 20 10.3 20H13.7C14.6 20 15.3 19.4 15.4 18.5L16 7"
+                              stroke="currentColor"
+                              strokeWidth="1.9"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                            />
+                          </svg>
+                        </button>
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -904,20 +1387,21 @@ export function PhotoboothStudio({
             </div>
           </div>
 
-          {/* Right Panel: Live Strip Preview & Local Export */}
+          {/* Right Panel: Interactive Live Strip Preview (Touch/Drag/Pinch) & Local Export */}
           <aside className="studio-preview-panel" aria-label="Pratinjau dan simpan hasil">
-            <div className="preview-canvas-wrap">
-              <FramePreviewCanvas
-                frame={selectedFrame}
-                photos={photos}
-                filterId={filterId}
-                caption={caption}
-                showDate={showDate}
-                scale={0.42}
-                className="preview-canvas"
-                ariaLabel={`Pratinjau strip foto dengan frame ${selectedFrame.name}`}
-              />
-            </div>
+            <InteractiveStripPreview
+              frame={selectedFrame}
+              photos={photos}
+              filterId={filterId}
+              photoAdjustments={photoAdjustments}
+              activeSlot={activeSlot}
+              stickerScale={1}
+              caption={caption}
+              showDate={showDate}
+              onSelectSlot={setActiveSlot}
+              onUpdateAdjustment={updateSlotAdjustment}
+              onResetAdjustment={resetSlotAdjustment}
+            />
 
             <div className="studio-field">
               <div className="studio-field-header">

@@ -167,6 +167,7 @@ export function App() {
 
             <FeaturedFramesSection
               frames={frames}
+              onSelectFrame={handleSelectFrameAndGoStudio}
               onOpenCatalog={navigateToCatalog}
             />
           </>
